@@ -1,0 +1,6 @@
+{
+  "name": "VINYL FRAME — NFC Винил Дууны Жааз",
+  "description": "Монголын анхны NFC винил дууны жаазны вэбсайт ба интерактив дуу сонгох, тохируулах тоглуулагч.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

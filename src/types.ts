@@ -1,0 +1,99 @@
+export type SongSource = 'demo' | 'mp3' | 'spotify';
+
+export interface Song {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string;
+  durationSec: number;
+  year?: string;
+  genre: string;
+  source: SongSource;
+  audioUrl?: string; // Object URL for MP3 or preview_url for Spotify
+  spotifyUri?: string;
+  spotifyUrl?: string; // https://open.spotify.com/track/...
+  spotifyTrackId?: string;
+  fileName?: string; // Original MP3 file name for order details
+  artworkUrl?: string;
+  // Deterministic palette for typographic vinyl sleeve cards (zero broken images)
+  sleeveBg: string;
+  sleeveAccent: string;
+  sleeveText: string;
+  seed: number;
+  waveform: number[];
+  // Optional customized center label picture for vinyl disc (MP3 flow)
+  customLabelUrl?: string;
+  customLabelZoom?: number;
+  customLabelOffsetX?: number;
+  customLabelOffsetY?: number;
+}
+
+export interface Playlist {
+  id: string;
+  title: string;
+  description: string;
+  songIds: string[];
+  accentBg: string;
+  accentText: string;
+  artworkUrl?: string;
+  isSpotify?: boolean;
+}
+
+export interface Artist {
+  id: string;
+  name: string;
+  genre: string;
+  accentBg: string;
+  artworkUrl?: string;
+}
+
+export interface DiscHotspot {
+  cx: number;
+  cy: number;
+  width: number;
+}
+
+export interface FrameInnerRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export interface FrameBackgroundState {
+  presetId: string; // 'white' | preset id | 'custom'
+  customImageUrl: string | null;
+}
+
+export interface FrameProduct {
+  id: string;
+  name: string;
+  shortName: string;
+  discCount: 6 | 9 | 12 | 16;
+  imageUrl: string;
+  aspectRatioCss: string;
+  innerMatte: FrameInnerRect;
+  bigDisc: DiscHotspot;
+  smallDiscs: DiscHotspot[];
+  subtitle: string;
+  description: string;
+  layoutHint: string;
+  features: string[];
+  gridCols: number;
+  isLit?: boolean;
+  aspectClass: string;
+}
+
+export type DiscAssignments = Record<number, Song | null>;
+
+export interface SpotifySession {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt: number;
+  clientId: string;
+  displayName?: string;
+}
+
+export type AppView = 'main' | 'songs' | 'order';
+export type StudioSource = 'demo' | 'spotify' | 'mp3';
+
