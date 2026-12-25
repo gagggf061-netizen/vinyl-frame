@@ -183,7 +183,7 @@ export function VinylLabelEditorModal({
       role="dialog"
       aria-modal="true"
       aria-label="Пянзны зураг тохируулах"
-      className="fixed inset-0 z-[80] sky-canvas text-[#0F1E3A] font-sans flex flex-col overflow-y-auto"
+      className="fixed inset-0 z-[80] bg-[#F2EFE9] text-[#141413] font-sans flex flex-col overflow-y-auto"
     >
       <input
         ref={fileInputRef}
@@ -194,24 +194,24 @@ export function VinylLabelEditorModal({
       />
 
       {/* Clean single-column Top Bar */}
-      <header className="w-full bg-white/65 backdrop-blur-xl border-b border-white/80 sticky top-0 z-20">
+      <header className="w-full bg-[#F2EFE9]/95 border-b border-black/10 sticky top-0 z-20">
         <div className="max-w-[560px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white/85 px-3.5 py-1.5 text-sm font-semibold text-[#0F1E3A] hover:text-[#2563EB] transition-colors cursor-pointer shrink-0 whitespace-nowrap shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/18 bg-white px-3.5 py-1.5 text-sm font-semibold text-[#141413] hover:border-[#912822] hover:text-[#912822] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Буцах</span>
           </button>
 
-          <h2 className="text-base font-bold text-[#0F1E3A] truncate">{song.title}</h2>
+          <h2 className="text-base font-bold text-[#141413] truncate">{song.title}</h2>
 
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? 'Зогсоох' : 'Тоглуулах'}
-            className="h-9 w-9 rounded-full bg-[#2563EB] text-white hover:bg-[#1D4ED8] flex items-center justify-center shrink-0 cursor-pointer shadow-sm"
+            className="h-9 w-9 rounded-full bg-[#141413] text-white hover:bg-[#912822] flex items-center justify-center shrink-0 cursor-pointer"
           >
             {isPlaying ? (
               <Pause className="h-4 w-4 fill-current" />
@@ -268,7 +268,7 @@ export function VinylLabelEditorModal({
           </div>
         </div>
 
-        <p className="text-center text-xs sm:text-sm text-[#475D82] leading-relaxed max-w-[360px]">
+        <p className="text-center text-xs sm:text-sm text-[#525250] leading-relaxed max-w-[360px]">
           {notice
             ? notice
             : labelUrl
@@ -277,12 +277,12 @@ export function VinylLabelEditorModal({
         </p>
 
         {/* Controls Card */}
-        <div className="w-full glass-card-strong rounded-3xl p-4 sm:p-5 space-y-4">
+        <div className="w-full rounded-2xl border border-black/10 bg-white p-4 sm:p-5 space-y-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 rounded-full bg-[#0F1E3A] hover:bg-[#1E3A68] text-white px-5 py-3 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 rounded-full bg-[#141413] hover:bg-[#912822] text-white px-5 py-3 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
               <ImagePlus className="h-4 w-4 shrink-0" />
               <span>Зураг солих</span>
@@ -295,7 +295,7 @@ export function VinylLabelEditorModal({
                 setOffsetX(0);
                 setOffsetY(0);
               }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white bg-white/85 hover:text-[#2563EB] text-[#0F1E3A] px-4 py-3 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-black/20 bg-white hover:border-[#912822] hover:text-[#912822] text-[#141413] px-4 py-3 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="h-4 w-4 shrink-0" />
               <span>Байрлал сэргээх</span>
@@ -304,9 +304,9 @@ export function VinylLabelEditorModal({
 
           {/* Zoom slider + +/- buttons */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#475D82]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#525250]">
               <span>Хэмжээ (томруулах / жижигрүүлэх)</span>
-              <span className="tabular-nums text-[#0F1E3A]">{Math.round(zoom * 100)}%</span>
+              <span className="tabular-nums text-[#141413]">{Math.round(zoom * 100)}%</span>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -314,7 +314,7 @@ export function VinylLabelEditorModal({
                 aria-label="Жижигрүүлэх"
                 disabled={!labelUrl}
                 onClick={() => setZoom((z) => clamp(Number((z - 0.15).toFixed(2)), 1, 3))}
-                className="h-10 w-10 rounded-full border border-white bg-white/90 flex items-center justify-center text-[#0F1E3A] disabled:opacity-40 cursor-pointer shrink-0 shadow-sm"
+                className="h-10 w-10 rounded-full border border-black/20 bg-white flex items-center justify-center text-[#141413] disabled:opacity-40 cursor-pointer shrink-0"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -328,7 +328,7 @@ export function VinylLabelEditorModal({
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
                 aria-label="Зургийн хэмжээ"
-                className="flex-1 accent-[#2563EB] disabled:opacity-40 cursor-pointer"
+                className="flex-1 accent-[#912822] disabled:opacity-40 cursor-pointer"
               />
 
               <button
@@ -336,7 +336,7 @@ export function VinylLabelEditorModal({
                 aria-label="Томруулах"
                 disabled={!labelUrl}
                 onClick={() => setZoom((z) => clamp(Number((z + 0.15).toFixed(2)), 1, 3))}
-                className="h-10 w-10 rounded-full border border-white bg-white/90 flex items-center justify-center text-[#0F1E3A] disabled:opacity-40 cursor-pointer shrink-0 shadow-sm"
+                className="h-10 w-10 rounded-full border border-black/20 bg-white flex items-center justify-center text-[#141413] disabled:opacity-40 cursor-pointer shrink-0"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -355,7 +355,7 @@ export function VinylLabelEditorModal({
               customLabelOffsetY: offsetY,
             })
           }
-          className="w-full rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-7 py-3.5 text-base font-bold shadow-[0_12px_28px_rgba(37,99,235,0.34)] transition-colors cursor-pointer"
+          className="w-full rounded-full bg-[#912822] hover:bg-[#761E19] text-white px-7 py-3.5 text-base font-bold shadow-md transition-colors cursor-pointer"
         >
           Жаазанд нэмэх
         </button>

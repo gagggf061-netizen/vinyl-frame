@@ -24,9 +24,9 @@ export function FloatingAudioControl({
       whileTap={{ scale: 0.95 }}
       aria-label={isPlaying ? 'Арын ая зогсоох' : 'Арын ая тоглуулах'}
       aria-pressed={isPlaying}
-      className={`fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 h-11 px-3.5 rounded-full glass-nav text-[#0F1E3A] hover:bg-white transition-colors flex items-center gap-2.5 cursor-pointer ${className}`}
+      className={`fixed bottom-4 right-4 z-40 h-11 px-3.5 rounded-full bg-[#141413]/92 text-[#F2EFE9] border border-white/15 backdrop-blur-md shadow-[0_12px_30px_rgba(0,0,0,0.28)] hover:bg-[#912822] transition-colors flex items-center gap-2.5 cursor-pointer ${className}`}
     >
-      <span className="h-6 w-6 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0">
+      <span className="h-6 w-6 rounded-full bg-white/14 flex items-center justify-center shrink-0">
         {isPlaying ? (
           <Pause className="h-3 w-3 fill-current" />
         ) : (
@@ -37,28 +37,28 @@ export function FloatingAudioControl({
       {/* Animated equalizer bars while playing */}
       <span className="flex items-end gap-[2.5px] h-3.5 w-4 shrink-0" aria-hidden="true">
         <span
-          className={`w-[2.5px] h-full rounded-full bg-[#2563EB] origin-bottom transition-transform ${
-            isPlaying ? 'animate-eq-1' : 'scale-y-[0.3] opacity-50'
+          className={`w-[2.5px] h-full rounded-full bg-[#F2EFE9] origin-bottom transition-transform ${
+            isPlaying ? 'animate-eq-1' : 'scale-y-[0.3] opacity-60'
           }`}
         />
         <span
-          className={`w-[2.5px] h-full rounded-full bg-[#2563EB] origin-bottom transition-transform ${
-            isPlaying ? 'animate-eq-2' : 'scale-y-[0.55] opacity-50'
+          className={`w-[2.5px] h-full rounded-full bg-[#F2EFE9] origin-bottom transition-transform ${
+            isPlaying ? 'animate-eq-2' : 'scale-y-[0.55] opacity-60'
           }`}
         />
         <span
-          className={`w-[2.5px] h-full rounded-full bg-[#2563EB] origin-bottom transition-transform ${
-            isPlaying ? 'animate-eq-3' : 'scale-y-[0.35] opacity-50'
+          className={`w-[2.5px] h-full rounded-full bg-[#F2EFE9] origin-bottom transition-transform ${
+            isPlaying ? 'animate-eq-3' : 'scale-y-[0.35] opacity-60'
           }`}
         />
         <span
-          className={`w-[2.5px] h-full rounded-full bg-[#2563EB] origin-bottom transition-transform ${
-            isPlaying ? 'animate-eq-4' : 'scale-y-[0.45] opacity-50'
+          className={`w-[2.5px] h-full rounded-full bg-[#F2EFE9] origin-bottom transition-transform ${
+            isPlaying ? 'animate-eq-4' : 'scale-y-[0.45] opacity-60'
           }`}
         />
       </span>
 
-      <span className="text-xs font-bold whitespace-nowrap hidden sm:inline">
+      <span className="text-xs font-semibold whitespace-nowrap hidden sm:inline">
         {isPlaying ? 'Демо ая' : 'Ая асаах'}
       </span>
     </motion.button>
