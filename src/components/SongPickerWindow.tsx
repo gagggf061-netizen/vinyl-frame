@@ -1716,8 +1716,11 @@ export function SongPickerWindow({
           </div>
         </div>
 
-        {/* Helper card renderer for BIG horizontal sideways-scrolling cards */}
+        {/* Helper card renderer for compact horizontal sideways-scrolling cards */}
         {(() => {
+          const cardWidthClass =
+            'snap-start flex-none basis-[160px] w-[160px] max-w-[44vw] sm:basis-[176px] sm:w-[176px] lg:basis-[186px] lg:w-[186px]';
+
           const renderSongCard = (song: Song, keyPrefix: string) => {
             const isCurrent = currentSong?.id === song.id;
             const isInFrame = Object.values(assignments).some((s) => s?.id === song.id);
@@ -1728,7 +1731,7 @@ export function SongPickerWindow({
             return (
               <article
                 key={`${keyPrefix}-${song.id}`}
-                className={`snap-start w-[min(72vw,264px)] sm:w-[256px] lg:w-[276px] shrink-0 rounded-3xl border bg-white shadow-[0_6px_22px_rgba(0,0,0,0.06)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.11)] transition-all duration-200 flex flex-col overflow-hidden ${
+                className={`${cardWidthClass} rounded-2xl border bg-white shadow-[0_4px_14px_rgba(0,0,0,0.06)] hover:shadow-[0_10px_22px_rgba(0,0,0,0.11)] transition-all duration-200 flex flex-col overflow-hidden ${
                   isCurrent ? 'border-[#912822] ring-2 ring-[#912822]/20' : 'border-black/10'
                 }`}
               >
@@ -1741,15 +1744,15 @@ export function SongPickerWindow({
                     className="w-full h-full flex items-center justify-center cursor-pointer group"
                   >
                     {isMp3 ? (
-                      <div className="w-full h-full bg-[radial-gradient(circle_at_35%_28%,#2B2C31_0%,#141416_62%,#0E0E10_100%)] flex items-center justify-center p-6">
+                      <div className="w-full h-full bg-[radial-gradient(circle_at_35%_28%,#2B2C31_0%,#141416_62%,#0E0E10_100%)] flex items-center justify-center p-3.5">
                         <VinylDiscPreview
                           labelImageUrl={song.customLabelUrl || uploadedCoverUrl || undefined}
                           labelZoom={song.customLabelZoom}
                           labelOffsetX={song.customLabelOffsetX}
                           labelOffsetY={song.customLabelOffsetY}
                           isPlaying={cardPlaying}
-                          sizeClass="w-full h-full max-w-[186px] max-h-[186px]"
-                          className="shadow-[0_14px_32px_rgba(0,0,0,0.45)] group-hover:scale-[1.03] transition-transform duration-300"
+                          sizeClass="w-full h-full"
+                          className="shadow-[0_8px_20px_rgba(0,0,0,0.45)] group-hover:scale-[1.03] transition-transform duration-300"
                         />
                       </div>
                     ) : cover ? (
@@ -1762,7 +1765,7 @@ export function SongPickerWindow({
                     ) : (
                       <AlbumSleeve
                         song={song}
-                        size="md"
+                        size="sm"
                         className="w-full h-full group-hover:scale-105 transition-transform duration-300"
                       />
                     )}
@@ -1773,76 +1776,91 @@ export function SongPickerWindow({
                     type="button"
                     onPointerDown={(e) => startDragSong(e, song)}
                     aria-label={`${song.title} чирж тавих`}
-                    className="absolute top-2.5 left-2.5 h-8 w-8 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
+                    className="absolute top-1.5 left-1.5 h-6.5 w-6.5 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
                   >
-                    <GripVertical className="h-4 w-4" />
+                    <GripVertical className="h-3.5 w-3.5" />
                   </button>
 
                   {/* Quiet source + duration chip */}
-                  <span className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-black/62 backdrop-blur-sm text-white px-2.5 py-1 text-[10px] font-semibold tabular-nums">
-                    {isMp3 ? 'MP3' : song.source === 'spotify' ? 'Spotify' : 'Демо'} ·{' '}
-                    {formatDuration(song.durationSec)}
+                  <span className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-full bg-black/62 backdrop-blur-sm text-white px-1.5 py-0.5 text-[9px] font-semibold tabular-nums">
+                    {isInFrame && (
+                      <span
+                        aria-label="Жаазанд орсон"
+                        className="h-1.5 w-1.5 rounded-full bg-[#4BA3FF] shrink-0"
+                      />
+                    )}
+                    <span>
+                      {isMp3 ? 'MP3' : song.source === 'spotify' ? 'Spotify' : 'Демо'} ·{' '}
+                      {formatDuration(song.durationSec)}
+                    </span>
                   </span>
 
-                  {isInFrame && (
-                    <span
-                      className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#2467B5] text-white px-2.5 py-1 text-[10px] font-bold shadow"
+                  {isMp3 ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingVinylSong(song);
+                      }}
+                      aria-label={`${song.title} зураг тохируулах`}
+                      className="absolute bottom-1.5 left-1.5 h-7 w-7 rounded-full bg-white/92 hover:bg-white text-[#141413] shadow flex items-center justify-center cursor-pointer"
                     >
-                      <Check className="h-3 w-3" />
-                      <span>Жаазанд</span>
-                    </span>
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    </button>
+                  ) : (
+                    isInFrame && (
+                      <span className="pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-0.5 rounded-full bg-[#2467B5] text-white px-1.5 py-0.5 text-[9px] font-bold shadow">
+                        <Check className="h-2.5 w-2.5" />
+                        <span>Жаазанд</span>
+                      </span>
+                    )
                   )}
 
                   <button
                     type="button"
                     onClick={() => handleSongTap(song)}
                     aria-label={cardPlaying ? 'Зогсоох' : 'Тоглуулах'}
-                    className={`absolute bottom-2.5 right-2.5 h-10 w-10 rounded-full flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer ${
+                    className={`absolute bottom-1.5 right-1.5 h-8 w-8 rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-105 cursor-pointer ${
                       cardPlaying ? 'bg-[#912822] text-white' : 'bg-white text-[#141413]'
                     }`}
                   >
                     {cardPlaying ? (
-                      <Pause className="h-4 w-4 fill-current" />
+                      <Pause className="h-3.5 w-3.5 fill-current" />
                     ) : (
-                      <Play className="h-4 w-4 fill-current ml-0.5" />
+                      <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                     )}
                   </button>
                 </div>
 
-                {/* Text & Actions (no truncation, wraps cleanly at 390px) */}
-                <div className="p-3.5 sm:p-4 flex flex-col flex-1 min-w-0 gap-3">
+                {/* Compact Text & Actions */}
+                <div className="p-2.5 flex flex-col flex-1 min-w-0 gap-2">
                   <div className="min-w-0">
-                    <h4 className="text-sm sm:text-[15px] font-bold text-[#141413] leading-snug break-words">
+                    <h4 className="text-[13px] font-bold text-[#141413] leading-tight line-clamp-2 break-words">
                       {song.title}
                     </h4>
-                    <p className="text-xs text-[#525250] leading-snug break-words mt-0.5">
+                    <p className="text-[11px] text-[#525250] leading-tight line-clamp-1 break-words mt-0.5">
                       {song.artist}
                     </p>
                   </div>
 
-                  <div className="mt-auto flex items-center gap-2 min-w-0">
+                  <div className="mt-auto flex items-center gap-1.5 min-w-0">
                     <button
                       type="button"
                       onClick={() => handleSongTap(song)}
-                      className="inline-flex items-center justify-center gap-1 rounded-full border border-black/18 bg-white hover:border-[#141413] text-[#141413] px-3 py-2 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+                      aria-label={cardPlaying ? 'Зогсоох' : 'Тоглуулах'}
+                      className="h-8 w-8 rounded-full border border-black/18 bg-white hover:border-[#141413] text-[#141413] flex items-center justify-center cursor-pointer shrink-0"
                     >
                       {cardPlaying ? (
-                        <>
-                          <Pause className="h-3 w-3 fill-current" />
-                          <span>Зогс</span>
-                        </>
+                        <Pause className="h-3.5 w-3.5 fill-current" />
                       ) : (
-                        <>
-                          <Play className="h-3 w-3 fill-current" />
-                          <span>Сонсох</span>
-                        </>
+                        <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                       )}
                     </button>
 
                     <button
                       type="button"
                       onClick={() => assignSongToNextEmptySpot(song)}
-                      className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#912822] hover:bg-[#a83029] text-white px-3 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
+                      className="h-8 flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#912822] hover:bg-[#a83029] text-white px-2 text-xs font-bold cursor-pointer whitespace-nowrap"
                     >
                       {isInFrame ? (
                         <>
@@ -1856,17 +1874,6 @@ export function SongPickerWindow({
                         </>
                       )}
                     </button>
-
-                    {isMp3 && (
-                      <button
-                        type="button"
-                        onClick={() => setEditingVinylSong(song)}
-                        aria-label={`${song.title} зураг тохируулах`}
-                        className="h-8.5 w-8.5 rounded-full border border-black/18 bg-white hover:border-[#141413] text-[#141413] flex items-center justify-center shrink-0 cursor-pointer"
-                      >
-                        <Maximize2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
                   </div>
                 </div>
               </article>
@@ -1880,7 +1887,7 @@ export function SongPickerWindow({
                 key={`${keyPrefix}-${pl.id}`}
                 type="button"
                 onClick={() => handlePlayPlaylist(pl)}
-                className={`snap-start w-[min(72vw,264px)] sm:w-[256px] lg:w-[272px] shrink-0 rounded-3xl border bg-white text-left overflow-hidden shadow-[0_6px_22px_rgba(0,0,0,0.06)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.11)] transition-all duration-200 flex flex-col cursor-pointer ${
+                className={`${cardWidthClass} rounded-2xl border bg-white text-left overflow-hidden shadow-[0_4px_14px_rgba(0,0,0,0.06)] hover:shadow-[0_10px_22px_rgba(0,0,0,0.11)] transition-all duration-200 flex flex-col cursor-pointer ${
                   active ? 'border-[#141413] ring-2 ring-[#141413]/15' : 'border-black/10'
                 }`}
               >
@@ -1902,17 +1909,17 @@ export function SongPickerWindow({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <Music className="h-14 w-14 opacity-85" />
+                    <Music className="h-10 w-10 opacity-85" />
                   )}
-                  <span className="absolute bottom-3 right-3 h-11 w-11 rounded-full bg-white text-[#141413] shadow-lg flex items-center justify-center">
-                    <Play className="h-4.5 w-4.5 fill-current ml-0.5" />
+                  <span className="absolute bottom-1.5 right-1.5 h-8 w-8 rounded-full bg-white text-[#141413] shadow-md flex items-center justify-center">
+                    <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                   </span>
                 </div>
-                <div className="p-3.5 sm:p-4 min-w-0">
-                  <p className="text-sm sm:text-[15px] font-bold text-[#141413] leading-snug break-words">
+                <div className="p-2.5 min-w-0">
+                  <p className="text-[13px] font-bold text-[#141413] leading-tight line-clamp-2 break-words">
                     {pl.title}
                   </p>
-                  <p className="text-xs text-[#525250] mt-1 break-words">
+                  <p className="text-[11px] text-[#525250] leading-tight line-clamp-1 break-words mt-0.5">
                     {pl.isSpotify ? pl.description : `${pl.songIds.length} дуу`}
                   </p>
                 </div>
@@ -1921,12 +1928,12 @@ export function SongPickerWindow({
           };
 
           const rowClass =
-            'flex gap-3.5 sm:gap-4 overflow-x-auto pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory scroll-smooth';
+            'flex gap-2.5 sm:gap-3 overflow-x-auto pb-2.5 -mx-4 px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory scroll-smooth';
 
           return (
-            <div className="space-y-7 pt-1">
+            <div className="space-y-6 pt-1">
               {/* 1. My MP3 Horizontal Row */}
-              <section className="space-y-2.5">
+              <section className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base sm:text-lg font-bold text-[#141413]">
                     Миний MP3 ({uploadedSongs.length})
@@ -1948,16 +1955,16 @@ export function SongPickerWindow({
                   <button
                     type="button"
                     onClick={() => mp3InputRef.current?.click()}
-                    className="snap-start w-[min(72vw,240px)] sm:w-[236px] shrink-0 min-h-[260px] rounded-3xl border-2 border-dashed border-black/18 bg-white/75 hover:bg-white hover:border-[#912822] transition-colors flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer"
+                    className={`${cardWidthClass} min-h-[210px] rounded-2xl border-2 border-dashed border-black/18 bg-white/75 hover:bg-white hover:border-[#912822] transition-colors flex flex-col items-center justify-center gap-2.5 p-3.5 text-center cursor-pointer`}
                   >
-                    <span className="h-14 w-14 rounded-2xl bg-[#912822]/10 text-[#912822] flex items-center justify-center">
-                      <Upload className="h-6 w-6" />
+                    <span className="h-11 w-11 rounded-xl bg-[#912822]/10 text-[#912822] flex items-center justify-center">
+                      <Upload className="h-5 w-5" />
                     </span>
-                    <div className="space-y-1">
-                      <p className="text-sm font-bold text-[#141413]">
-                        {uploadedSongs.length > 0 ? 'Өөр MP3 нэмэх' : 'MP3 файлуудаа оруулах'}
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-[13px] font-bold text-[#141413] leading-tight break-words">
+                        {uploadedSongs.length > 0 ? 'Өөр MP3 нэмэх' : 'MP3 оруулах'}
                       </p>
-                      <p className="text-xs text-[#525250]">
+                      <p className="text-[11px] text-[#525250] leading-tight break-words">
                         Олон дуу зэрэг сонгож болно
                       </p>
                     </div>
