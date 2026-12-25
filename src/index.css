@@ -220,3 +220,145 @@
 .dark-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.35);
 }
+
+/* =========================================================================
+   Scoped Song Picker Window (.sw-*) — Blue Cloudy Glassmorphism Music App
+   Never affects main cream page, hero, configurator, or order window.
+   ========================================================================= */
+
+@keyframes sw-cloud-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(38px, -24px, 0) scale(1.08);
+  }
+}
+
+@keyframes sw-cloud-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-44px, 26px, 0) scale(0.94);
+  }
+}
+
+@keyframes sw-cloud-drift-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(26px, 32px, 0) scale(1.06);
+  }
+}
+
+@keyframes sw-disc-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes sw-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sw-disc-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sw-root {
+  background:
+    radial-gradient(ellipse 90% 60% at 12% 8%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(ellipse 80% 55% at 88% 12%, rgba(186, 230, 253, 0.92) 0%, rgba(186, 230, 253, 0) 62%),
+    radial-gradient(ellipse 75% 65% at 50% 96%, rgba(147, 197, 253, 0.72) 0%, rgba(147, 197, 253, 0) 68%),
+    linear-gradient(165deg, #E8F4FD 0%, #D5EAFC 34%, #EBF5FE 68%, #CFE4FA 100%);
+  color: #0F2942;
+}
+
+.sw-cloud {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(56px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.sw-cloud-a {
+  animation: sw-cloud-drift-a 18s ease-in-out infinite;
+}
+
+.sw-cloud-b {
+  animation: sw-cloud-drift-b 23s ease-in-out infinite;
+}
+
+.sw-cloud-c {
+  animation: sw-cloud-drift-c 20s ease-in-out infinite;
+}
+
+.sw-glass {
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 12px 32px rgba(30, 64, 120, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.sw-glass-strong {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 18px 42px rgba(15, 41, 66, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.sw-disc-float {
+  animation: sw-disc-float 5.2s ease-in-out infinite;
+}
+
+.sw-disc-spin {
+  animation: sw-disc-spin 7.5s linear infinite;
+}
+
+.sw-fade-up {
+  animation: sw-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sw-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sw-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-cloud-a,
+  .sw-cloud-b,
+  .sw-cloud-c,
+  .sw-disc-float,
+  .sw-disc-spin,
+  .sw-fade-up {
+    animation: none !important;
+  }
+}
+

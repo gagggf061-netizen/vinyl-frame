@@ -3,8 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { FRAME_PRODUCTS } from './data/catalog';
 import { DEFAULT_FRAME_BACKGROUND, sanitizeFrameBackground } from './data/frameBackgrounds';
 import { FrameMaterialId, FrameVersionId } from './data/frameVersions';
-import { AppView, DiscAssignments, FrameBackgroundState, Song, SpotifySession } from './types';
-import { getSavedSpotifySession, handleSpotifyCallback } from './utils/spotifyAuth';
+import { AppView, DiscAssignments, FrameBackgroundState, Song } from './types';
 import { ambientVinylPlayer } from './utils/ambientAudio';
 import { HeroSection } from './components/HeroSection';
 import { FrameShowcaseMain } from './components/FrameShowcaseMain';
@@ -184,17 +183,6 @@ export default function App() {
   const [frameBackground, setFrameBackground] = useState<FrameBackgroundState>(() =>
     loadSavedFrameBackground()
   );
-  const [spotifySession, setSpotifySession] = useState<SpotifySession | null>(() =>
-    getSavedSpotifySession()
-  );
-  const [spotifyAuthError, setSpotifyAuthError] = useState<string | null>(null);
-  const [spotifyCallbackState, setSpotifyCallbackState] = useState<
-    'idle' | 'exchanging' | 'success' | 'error'
-  >(() => {
-    if (typeof window === 'undefined') return 'idle';
-    const params = new URLSearchParams(window.location.search);
-    return params.get('code') || params.get('error') ? 'exchanging' : 'idle';
-  });
 
   const [isSitePlaying, setIsSitePlaying] = useState(false);
   const userPausedAmbientRef = useRef(false);
@@ -247,7 +235,6 @@ export default function App() {
 
   // Autoplay gentle ambient demo vinyl music on site enter; fall back to one-time first tap
   useEffect(() => {
-    if (spotifyCallbackState !== 'idle') return;
     let disposed = false;
     let listenersAttached = false;
 
@@ -317,7 +304,7 @@ export default function App() {
       disposed = true;
       detachGestureListeners();
     };
-  }, [spotifyCallbackState]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -367,15 +354,6 @@ export default function App() {
     [selectedFrame.id]
   );
 
-  const handleSpotifySessionCleared = useCallback(() => {
-    setSpotifySession(null);
-  }, []);
-
-  const handleSpotifySessionUpdated = useCallback((session: SpotifySession) => {
-    setSpotifySession(session);
-    setSpotifyAuthError(null);
-  }, []);
-
   const handleUploadCoverUrl = useCallback((url: string | null) => {
     setUploadedCoverUrl(url);
     try {
@@ -403,33 +381,6 @@ export default function App() {
     }
   }, []);
 
-  // Process Spotify PKCE callback in the redirected tab/popup
-  useEffect(() => {
-    if (spotifyCallbackState !== 'exchanging') return;
-
-    handleSpotifyCallback()
-      .then((session) => {
-        if (session) {
-          setSpotifySession(session);
-          setSpotifyAuthError(null);
-          setSpotifyCallbackState('success');
-          window.setTimeout(() => {
-            try {
-              window.close();
-            } catch {
-              // Browser may block closing tabs not opened by script
-            }
-          }, 600);
-        } else {
-          setSpotifyCallbackState('idle');
-        }
-      })
-      .catch((err) => {
-        setSpotifyAuthError(err instanceof Error ? err.message : 'Spotify холболт амжилтгүй.');
-        setSpotifyCallbackState('error');
-      });
-  }, [spotifyCallbackState]);
-
   // Persist per-frame disc assignments to localStorage
   useEffect(() => {
     try {
@@ -452,71 +403,6 @@ export default function App() {
     }
   }, [assignmentsByFrame]);
 
-  if (spotifyCallbackState !== 'idle') {
-    return (
-      <div className="min-h-[100svh] w-full bg-[#F2EFE9] text-[#141413] flex items-center justify-center p-6">
-        <div className="w-full max-w-[420px] rounded-2xl border border-black/12 bg-white p-6 text-center shadow-sm space-y-4">
-          {spotifyCallbackState === 'exchanging' && (
-            <>
-              <h1 className="text-lg font-bold text-[#141413]">Spotify холбож байна...</h1>
-              <p className="text-sm text-[#525250]">Түр хүлээнэ үү.</p>
-            </>
-          )}
-          {spotifyCallbackState === 'success' && (
-            <>
-              <h1 className="text-lg font-bold text-[#141413]">
-                Spotify холбогдлоо. Энэ цонхыг хааж болно.
-              </h1>
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      window.close();
-                    } catch {
-                      // Ignore
-                    }
-                  }}
-                  className="rounded-full bg-[#1DB954] hover:bg-[#19a64a] text-[#111214] px-5 py-2.5 text-sm font-bold cursor-pointer"
-                >
-                  Цонх хаах
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSpotifyCallbackState('idle');
-                    navigateTo('songs');
-                  }}
-                  className="rounded-full border border-black/20 bg-white hover:border-[#141413] text-[#141413] px-5 py-2.5 text-sm font-semibold cursor-pointer"
-                >
-                  Энд үргэлжлүүлэх
-                </button>
-              </div>
-            </>
-          )}
-          {spotifyCallbackState === 'error' && (
-            <>
-              <h1 className="text-lg font-bold text-[#912822]">Spotify холболт амжилтгүй</h1>
-              <p className="text-sm text-[#525250] leading-relaxed">
-                {spotifyAuthError || 'Дахин оролдоно уу.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSpotifyCallbackState('idle');
-                  navigateTo('songs');
-                }}
-                className="rounded-full bg-[#141413] text-white px-5 py-2.5 text-sm font-semibold cursor-pointer"
-              >
-                Буцах
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence mode="wait">
@@ -537,10 +423,6 @@ export default function App() {
               onUploadCoverUrl={handleUploadCoverUrl}
               frameBackground={frameBackground}
               onChangeFrameBackground={handleChangeFrameBackground}
-              spotifySession={spotifySession}
-              onSpotifySessionUpdated={handleSpotifySessionUpdated}
-              onSpotifySessionCleared={handleSpotifySessionCleared}
-              spotifyAuthError={spotifyAuthError}
               onBack={() => navigateTo('main')}
             />
           </motion.div>
