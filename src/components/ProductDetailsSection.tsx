@@ -116,11 +116,11 @@ const FEATURE_CARDS: FeatureCard[] = [
 
 function TypesCollage() {
   return (
-    <div className="grid grid-cols-2 gap-2.5 p-3 sm:p-4 bg-[#EAE6DE] w-full h-full">
+    <div className="grid grid-cols-2 gap-2.5 p-3 sm:p-4 bg-[#EBF3FF]/85 w-full h-full">
       {FRAME_PRODUCTS.map((frame) => (
         <div
           key={frame.id}
-          className="relative rounded-xl overflow-hidden bg-white shadow-sm flex flex-col justify-between"
+          className="relative rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col justify-between"
         >
           <img
             src={frame.imageUrl}
@@ -129,7 +129,7 @@ function TypesCollage() {
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover aspect-[4/3] transition-transform duration-500 group-hover:scale-[1.04]"
           />
-          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#141413]/82 text-[#F2EFE9] px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
+          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#0F1E3A]/82 backdrop-blur-sm text-white px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
             {frame.discCount} диск
           </span>
         </div>
@@ -145,8 +145,8 @@ function BackingShowcase() {
       bg: '#FFFFFF',
     },
     {
-      label: 'Ногоон пастел',
-      bg: 'linear-gradient(135deg, #E8EFE9 0%, #D4E2D6 100%)',
+      label: 'Тэнгэр цэнхэр',
+      bg: 'linear-gradient(135deg, #DBEAFE 0%, #BFDBFE 100%)',
     },
     {
       label: 'Нар жаргах',
@@ -154,12 +154,12 @@ function BackingShowcase() {
     },
   ];
   return (
-    <div className="w-full h-full min-h-[240px] sm:min-h-[280px] bg-[#ECE8E0] p-4 sm:p-6 flex items-center justify-center">
+    <div className="w-full h-full min-h-[240px] sm:min-h-[280px] bg-[#EBF3FF]/85 p-4 sm:p-6 flex items-center justify-center">
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 w-full max-w-[440px]">
         {swatches.map((sw, idx) => (
           <div
             key={sw.label}
-            className={`aspect-[3/4] rounded-xl border-[5px] sm:border-[6px] border-[#1B1B1D] shadow-md overflow-hidden flex flex-col items-center justify-center gap-2 transition-transform duration-500 group-hover:scale-[1.03] ${
+            className={`aspect-[3/4] rounded-xl border-[5px] sm:border-[6px] border-[#0F1E3A] shadow-md overflow-hidden flex flex-col items-center justify-center gap-2 transition-transform duration-500 group-hover:scale-[1.03] ${
               idx === 1 ? '-translate-y-2' : ''
             }`}
             style={{ background: sw.bg }}
@@ -171,13 +171,13 @@ function BackingShowcase() {
                   'repeating-radial-gradient(circle at center, #121214 0px, #121214 2px, #2A2A2E 3px, #141416 4px)',
               }}
             >
-              <span className="w-[42%] h-[42%] rounded-full bg-[#2467B5] flex items-center justify-center">
+              <span className="w-[42%] h-[42%] rounded-full bg-[#2563EB] flex items-center justify-center">
                 <span className="w-[22%] h-[22%] rounded-full bg-[#121214]" />
               </span>
             </div>
             <div className="grid grid-cols-2 gap-1 w-[46%]">
-              <span className="aspect-square rounded-full bg-[#D8D8D6] border border-black/20" />
-              <span className="aspect-square rounded-full bg-[#D8D8D6] border border-black/20" />
+              <span className="aspect-square rounded-full bg-[#CBD5E1] border border-black/15" />
+              <span className="aspect-square rounded-full bg-[#CBD5E1] border border-black/15" />
             </div>
           </div>
         ))}
@@ -190,30 +190,28 @@ export function ProductDetailsSection() {
   return (
     <section
       id="details"
-      className="w-full bg-[#F2EFE9] text-[#141413] py-16 sm:py-24 border-t border-[#141413]/8 overflow-x-clip font-sans"
+      className="relative z-10 w-full text-[#0F1E3A] py-14 sm:py-20 overflow-x-clip font-sans"
     >
-      <div className="w-full max-w-[1060px] mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
-        {/* Editorial Section Heading */}
+      <div className="w-full max-w-[1060px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-14">
+        {/* Heading */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.35 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-2xl space-y-2.5"
+          className="max-w-2xl space-y-2"
         >
-          <p className="text-xs font-semibold text-[#912822]">
-            Бүтээгдэхүүний дэлгэрэнгүй
-          </p>
-          <h2 className="font-display font-bold text-[clamp(2rem,4.5vw,3rem)] leading-[1.06] text-[#141413] text-balance">
+          <p className="text-xs font-semibold text-[#2563EB]">Бүтээгдэхүүний дэлгэрэнгүй</p>
+          <h2 className="font-display font-bold text-[clamp(2rem,4.5vw,3rem)] leading-[1.06] text-[#0F1E3A] text-balance">
             Дэлгэрэнгүй мэдээлэл
           </h2>
-          <p className="text-sm sm:text-base text-[#4F4D47] leading-relaxed max-w-[60ch]">
+          <p className="text-sm sm:text-base text-[#475D82] leading-relaxed max-w-[60ch]">
             Эргэдэг дулаан гэрэлтэй, NFC технологи бүхий модон винил дууны жаазны онцлог бүрийг нэг бүрчлэн танилцуулж байна.
           </p>
         </motion.div>
 
-        {/* Large Alternating Feature Showcase Cards with Staggered Scroll Reveal */}
-        <div className="space-y-7 sm:space-y-10">
+        {/* Alternating Frosted Glass Feature Cards */}
+        <div className="space-y-6 sm:space-y-8">
           {FEATURE_CARDS.map((card, index) => {
             const isReversed = index % 2 === 1;
             return (
@@ -223,15 +221,16 @@ export function ProductDetailsSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.16 }}
                 transition={{
-                  duration: 0.62,
+                  duration: 0.6,
                   delay: 0.04,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className="group rounded-[24px] bg-white shadow-[0_14px_38px_rgba(20,20,19,0.06)] hover:shadow-[0_22px_54px_rgba(20,20,19,0.11)] transition-shadow duration-300 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
+                whileHover={{ y: -3 }}
+                className="group glass-card rounded-[28px] hover:shadow-[0_24px_56px_rgba(37,99,235,0.16)] transition-shadow duration-300 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
               >
                 {/* Media Column */}
                 <div
-                  className={`relative overflow-hidden bg-[#ECE8E0] lg:col-span-6 aspect-[4/3] lg:aspect-auto lg:min-h-[320px] ${
+                  className={`relative overflow-hidden bg-[#EBF3FF]/85 lg:col-span-6 aspect-[4/3] lg:aspect-auto lg:min-h-[310px] ${
                     isReversed ? 'lg:order-2' : 'lg:order-1'
                   }`}
                 >
@@ -254,23 +253,23 @@ export function ProductDetailsSection() {
 
                 {/* Content Column */}
                 <div
-                  className={`lg:col-span-6 p-6 sm:p-8 lg:p-11 flex flex-col justify-center space-y-3.5 ${
+                  className={`lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-3 ${
                     isReversed ? 'lg:order-1' : 'lg:order-2'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#525250]">
-                    <span className="font-mono font-semibold text-[#912822] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#647AA0]">
+                    <span className="font-mono font-bold text-[#2563EB] tabular-nums">
                       {card.num}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{card.badge}</span>
                   </div>
 
-                  <h3 className="font-display font-bold text-[clamp(1.45rem,2.6vw,2rem)] leading-[1.14] text-[#141413] text-balance">
+                  <h3 className="font-display font-bold text-[clamp(1.45rem,2.6vw,2rem)] leading-[1.14] text-[#0F1E3A] text-balance">
                     {card.title}
                   </h3>
 
-                  <p className="text-sm sm:text-[15.5px] leading-[1.68] text-[#454542] max-w-[46ch]">
+                  <p className="text-sm sm:text-[15.5px] leading-[1.68] text-[#475D82] max-w-[46ch]">
                     {card.description}
                   </p>
                 </div>
@@ -279,23 +278,23 @@ export function ProductDetailsSection() {
           })}
         </div>
 
-        {/* Clean single closing note */}
+        {/* Clean Glass Closing Callout */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-2xl bg-[#141413] text-[#F2EFE9] px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="rounded-[28px] bg-[#0F1E3A] text-white px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_20px_50px_rgba(15,30,58,0.22)]"
         >
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#E8B364]">Захиалгын тэмдэглэл</p>
-            <p className="text-sm sm:text-[15px] leading-relaxed text-[#F2EFE9]/92">
+            <p className="text-xs font-semibold text-[#7DD3FC]">Захиалгын тэмдэглэл</p>
+            <p className="text-sm sm:text-[15px] leading-relaxed text-white/92">
               Бэлэн бүтээгдэхүүн илгээгдэх ба дуу, зураг, арын дэвсгэрийг захиалгаар өөрчлөх боломжтой.
             </p>
           </div>
           <a
             href="#product"
-            className="inline-flex items-center justify-center rounded-full bg-[#912822] hover:bg-[#a9322b] text-[#F2EFE9] px-6 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center rounded-full bg-[#2563EB] hover:bg-[#3B82F6] text-white px-6 py-2.5 text-sm font-bold transition-colors whitespace-nowrap shrink-0"
           >
             Загвар сонгох
           </a>

@@ -200,14 +200,14 @@ export function SpotifyConnectPanel({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.99 }}
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="rounded-2xl border border-black/12 bg-white p-4 sm:p-5 text-[#141413] shadow-sm space-y-4"
+      className="glass-card-strong rounded-3xl p-4 sm:p-5 text-[#0F1E3A] space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
-          <h4 className="text-base font-bold leading-tight text-[#141413]">
+          <h4 className="text-base font-bold leading-tight text-[#0F1E3A]">
             Spotify account
           </h4>
-          <p className="text-xs sm:text-sm text-[#525250] leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#475D82] leading-relaxed">
             {session
               ? 'Бүртгэл холбогдлоо. Сүүлд сонссон, плейлист, хадгалсан дуунууд болон хайлтаас сонгон дискэндээ онооно уу.'
               : 'Өөрийн Spotify бүртгэлээр нэвтэрч сүүлд сонссон, плейлист болон дуртай дуунуудаа шууд авна.'}
@@ -217,7 +217,7 @@ export function SpotifyConnectPanel({
           type="button"
           onClick={onClose}
           aria-label="Хаах"
-          className="h-9 w-9 rounded-full hover:bg-black/8 flex items-center justify-center text-[#525250] shrink-0 cursor-pointer"
+          className="h-9 w-9 rounded-full hover:bg-white/70 flex items-center justify-center text-[#475D82] shrink-0 cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -235,7 +235,7 @@ export function SpotifyConnectPanel({
             <button
               type="button"
               onClick={handleClearClientId}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/15 px-3.5 py-2 text-xs font-medium text-[#525250] hover:text-[#912822] hover:border-[#912822] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/15 px-3.5 py-2 text-xs font-medium text-[#525250] hover:text-[#2563EB] hover:border-[#2563EB] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Client ID арилгах</span>
@@ -243,7 +243,7 @@ export function SpotifyConnectPanel({
             <button
               type="button"
               onClick={handleDisconnect}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/20 px-4 py-2 text-xs font-semibold text-[#141413] hover:bg-[#912822] hover:text-white hover:border-[#912822] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/20 px-4 py-2 text-xs font-semibold text-[#141413] hover:bg-[#2563EB] hover:text-white hover:border-[#2563EB] transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Салгах</span>
@@ -275,7 +275,7 @@ export function SpotifyConnectPanel({
               <button
                 type="button"
                 onClick={() => setSetupOpen(true)}
-                className="font-semibold text-[#141413] underline underline-offset-2 hover:text-[#912822] cursor-pointer"
+                className="font-semibold text-[#141413] underline underline-offset-2 hover:text-[#2563EB] cursor-pointer"
               >
                 Client ID тохиргоо
               </button>{' '}
@@ -290,7 +290,7 @@ export function SpotifyConnectPanel({
           )}
 
           {error && (
-            <div className="text-xs font-semibold text-[#912822] bg-[#912822]/8 rounded-xl px-3.5 py-2.5 space-y-2 leading-relaxed">
+            <div className="text-xs font-semibold text-[#2563EB] bg-[#2563EB]/8 rounded-xl px-3.5 py-2.5 space-y-2 leading-relaxed">
               <p>{error}</p>
               {popupBlocked && fallbackAuthUrl && (
                 <a
@@ -430,7 +430,7 @@ export function SpotifyConnectPanel({
                         <button
                           type="button"
                           onClick={handleClearClientId}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#525250] hover:text-[#912822] cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#525250] hover:text-[#2563EB] cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                           <span>Client ID арилгах</span>

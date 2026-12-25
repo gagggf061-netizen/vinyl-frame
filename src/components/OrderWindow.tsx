@@ -159,12 +159,6 @@ export function OrderWindow({
       `Хувилбар: ${activeVersion.label}`,
       `Өнгө / материал: ${activeMaterial.label}`,
       `Арын зураг: ${bgLabel}`,
-      ...(pricing.materialAddon > 0
-        ? [
-            `Үндсэн үнэ: ${formatMntPrice(pricing.basePrice)}`,
-            `Градиент акрил нэмэлт: +${formatMntPrice(pricing.materialAddon)}`,
-          ]
-        : [`Үндсэн үнэ: ${formatMntPrice(pricing.basePrice)}`]),
       `Нийт үнэ: ${formatMntPrice(pricing.totalPrice)}`,
       'Дуунууд:',
       ...Array.from({ length: selectedFrame.discCount }, (_, i) =>
@@ -292,20 +286,20 @@ export function OrderWindow({
   };
 
   return (
-    <div className="min-h-[100svh] w-full bg-[#F2EFE9] text-[#141413] font-sans overflow-x-clip flex flex-col">
-      {/* Clean single-column Top Bar */}
-      <header className="w-full bg-[#F2EFE9]/95 border-b border-black/10 sticky top-0 z-30">
+    <div className="min-h-[100svh] w-full sky-canvas text-[#0F1E3A] font-sans overflow-x-clip flex flex-col pb-24 md:pb-8">
+      {/* Clean single-column Top Glass Bar */}
+      <header className="w-full bg-white/65 backdrop-blur-xl border-b border-white/80 sticky top-0 z-30">
         <div className="max-w-[680px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-full border border-black/18 bg-white px-3.5 py-1.5 text-sm font-semibold text-[#141413] hover:border-[#912822] hover:text-[#912822] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white/85 px-3.5 py-1.5 text-sm font-semibold text-[#0F1E3A] hover:text-[#2563EB] transition-colors cursor-pointer shrink-0 whitespace-nowrap shadow-sm"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Буцах</span>
           </button>
 
-          <h1 className="text-base sm:text-lg font-bold text-[#141413] truncate">
+          <h1 className="text-base sm:text-lg font-bold text-[#0F1E3A] truncate">
             Захиалга өгөх
           </h1>
 
@@ -315,11 +309,11 @@ export function OrderWindow({
 
       <main className="flex-1 w-full max-w-[680px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Chosen frame + version + material + backing + songs summary */}
-        <div className="rounded-2xl border border-black/10 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
+        <div className="glass-card-strong rounded-[28px] p-4 sm:p-6 space-y-4">
           <div className="flex items-start gap-4">
             <div
               style={{ aspectRatio: selectedFrame.aspectRatioCss }}
-              className="relative w-28 sm:w-32 shrink-0 overflow-hidden shadow-md bg-[#EAEAE7]"
+              className="relative w-28 sm:w-32 shrink-0 rounded-lg overflow-hidden shadow-md bg-[#EBF3FF]"
             >
               <img
                 src={selectedFrame.imageUrl}
@@ -369,79 +363,59 @@ export function OrderWindow({
             </div>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-xs font-semibold text-[#912822]">Сонгосон жааз</p>
-              <h2 className="text-lg sm:text-xl font-bold text-[#141413] leading-snug">
+              <p className="text-xs font-semibold text-[#2563EB]">Сонгосон жааз</p>
+              <h2 className="text-lg sm:text-xl font-bold text-[#0F1E3A] leading-snug">
                 {selectedFrame.name}
               </h2>
-              <p className="text-sm text-[#454542]">
+              <p className="text-sm text-[#475D82]">
                 {activeVersion.label} · {activeMaterial.label}
               </p>
-              <p className="text-xs text-[#525250] tabular-nums">
+              <p className="text-xs text-[#647AA0] tabular-nums">
                 Оноосон дуу: {assignedCount}/{selectedFrame.discCount}
               </p>
-              <div className="pt-1 flex items-center gap-2 text-xs text-[#454542]">
+              <div className="pt-1 flex items-center gap-2 text-xs text-[#475D82]">
                 <span
                   aria-hidden="true"
-                  className="h-5 w-5 rounded border border-black/20 shrink-0"
+                  className="h-5 w-5 rounded border border-white shadow-inner shrink-0"
                   style={getFrameBackgroundStyle(frameBackground)}
                 />
                 <span className="truncate">
-                  <strong className="font-semibold text-[#141413]">Арын зураг:</strong>{' '}
+                  <strong className="font-semibold text-[#0F1E3A]">Арын зураг:</strong>{' '}
                   {getFrameBackgroundLabel(frameBackground)}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Price / Total Summary Line with material add-on breakdown */}
-          <div className="pt-3 border-t border-black/10 space-y-1.5">
-            {pricing.materialAddon > 0 && (
-              <>
-                <div className="flex items-baseline justify-between gap-3 text-xs sm:text-sm text-[#525250]">
-                  <span>
-                    Үндсэн үнэ ({selectedFrame.shortName} · {activeVersion.label})
-                  </span>
-                  <span className="font-semibold text-[#141413] tabular-nums shrink-0">
-                    {formatMntPrice(pricing.basePrice)}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-3 text-xs sm:text-sm text-[#525250]">
-                  <span>Градиент акрил хувилбар</span>
-                  <span className="font-semibold text-[#912822] tabular-nums shrink-0">
-                    +{formatMntPrice(pricing.materialAddon)}
-                  </span>
-                </div>
-              </>
-            )}
-            <div className="flex items-baseline justify-between gap-3 pt-1">
-              <span className="text-sm font-bold text-[#141413]">Нийт үнэ</span>
-              <span className="text-xl sm:text-2xl font-bold text-[#912822] tabular-nums">
-                {formatMntPrice(pricing.totalPrice)}
-              </span>
-            </div>
+          {/* Single Clean Total Price Line Only */}
+          <div className="pt-3 border-t border-[#DCEBFF] flex items-baseline justify-between gap-3">
+            <span className="text-sm font-bold text-[#0F1E3A]">Нийт үнэ</span>
+            <span className="text-xl sm:text-2xl font-bold text-[#2563EB] tabular-nums">
+              {formatMntPrice(pricing.totalPrice)}
+            </span>
           </div>
 
-          <div className="rounded-xl bg-[#F4F3EF] p-3.5 sm:p-4 space-y-2.5">
+          <div className="rounded-2xl bg-[#EFF6FF]/85 border border-white p-3.5 sm:p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs sm:text-sm font-bold text-[#141413]">
+              <p className="text-xs sm:text-sm font-bold text-[#0F1E3A]">
                 Дууны жагсаалт ({assignedCount}/{selectedFrame.discCount})
               </p>
               <button
                 type="button"
                 onClick={onOpenSongs}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#912822] hover:underline cursor-pointer shrink-0 whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Music className="h-3.5 w-3.5" />
                 <span>{assignedCount > 0 ? 'Дуу засах' : 'Дуу сонгох'}</span>
               </button>
             </div>
 
-            <ul className="space-y-1.5 text-xs sm:text-sm text-[#141413]">
+            <ul className="space-y-1.5 text-xs sm:text-sm text-[#0F1E3A]">
               {Array.from({ length: selectedFrame.discCount }, (_, i) => {
                 const song = assignments[i];
                 if (!song) {
                   return (
-                    <li key={i} className="flex items-center gap-2.5 text-[#7A7A75] leading-snug">
+                    <li key={i} className="flex items-center gap-2.5 text-[#7C8FAD] leading-snug">
                       <span className="font-bold tabular-nums w-6 shrink-0">
                         {String(i + 1).padStart(2, '0')}.
                       </span>
@@ -460,10 +434,10 @@ export function OrderWindow({
                       : 'Демо';
                 return (
                   <li key={i} className="flex items-start gap-2.5 leading-snug break-words">
-                    <span className="font-bold tabular-nums text-[#912822] w-6 shrink-0">
+                    <span className="font-bold tabular-nums text-[#2563EB] w-6 shrink-0">
                       {String(i + 1).padStart(2, '0')}.
                     </span>
-                    <span className="h-6 w-6 rounded-full overflow-hidden border border-black/15 shrink-0 mt-0.5">
+                    <span className="h-6 w-6 rounded-full overflow-hidden border border-white shrink-0 mt-0.5 shadow-sm">
                       <AssignedDiscArtwork song={song} uploadedCoverUrl={uploadedCoverUrl} />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -482,17 +456,17 @@ export function OrderWindow({
 
         {/* Form or Success Confirmation with Returned Order Code */}
         {submitted ? (
-          <div className="rounded-2xl border border-[#1DB954]/45 bg-white p-5 sm:p-6 space-y-4 shadow-sm">
+          <div className="glass-card-strong rounded-[28px] border border-[#1DB954]/45 p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5">
               <span className="h-9 w-9 rounded-full bg-[#1DB954]/15 text-[#168A3E] flex items-center justify-center shrink-0">
                 <Check className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-lg font-bold text-[#141413]">
+                <h2 className="text-lg font-bold text-[#0F1E3A]">
                   Захиалга амжилттай бүртгэгдлээ!
                 </h2>
                 {submittedCode && (
-                  <p className="text-sm font-bold text-[#912822] mt-0.5 tabular-nums">
+                  <p className="text-sm font-bold text-[#2563EB] mt-0.5 tabular-nums">
                     Захиалгын код: {submittedCode}
                   </p>
                 )}
@@ -500,15 +474,15 @@ export function OrderWindow({
             </div>
 
             {submittedCode && (
-              <div className="rounded-xl bg-[#F4F3EF] border border-black/10 px-4 py-3 text-center">
-                <p className="text-xs font-medium text-[#525250]">Таны захиалгын дугаар</p>
-                <p className="text-2xl font-bold text-[#141413] tracking-wider tabular-nums mt-0.5">
+              <div className="rounded-2xl bg-[#EFF6FF] border border-white px-4 py-3 text-center">
+                <p className="text-xs font-medium text-[#475D82]">Таны захиалгын дугаар</p>
+                <p className="text-2xl font-bold text-[#0F1E3A] tracking-wider tabular-nums mt-0.5">
                   {submittedCode}
                 </p>
               </div>
             )}
 
-            <p className="text-sm text-[#454542] leading-relaxed">
+            <p className="text-sm text-[#475D82] leading-relaxed">
               Захиалга амжилттай илгээгдлээ. Та хүсвэл доорх товчоор захиалгын хураангуйгаа хуулан хадгалж авч болно.
             </p>
 
@@ -516,7 +490,7 @@ export function OrderWindow({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#141413] hover:bg-[#912822] text-white px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1E3A] hover:bg-[#2563EB] text-white px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 <span>{copied ? 'Хууллаа' : 'Захиалга хуулах'}</span>
@@ -524,7 +498,7 @@ export function OrderWindow({
               <button
                 type="button"
                 onClick={onBack}
-                className="rounded-full border border-black/20 bg-white px-5 py-2.5 text-sm font-semibold text-[#141413] hover:border-[#141413] cursor-pointer"
+                className="rounded-full border border-white bg-white/85 px-5 py-2.5 text-sm font-semibold text-[#0F1E3A] hover:text-[#2563EB] cursor-pointer shadow-sm"
               >
                 Нүүр рүү буцах
               </button>
@@ -534,16 +508,16 @@ export function OrderWindow({
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="rounded-2xl border border-black/10 bg-white p-4 sm:p-6 space-y-4 shadow-sm"
+            className="glass-card-strong rounded-[28px] p-4 sm:p-6 space-y-4"
           >
-            <h2 className="text-base sm:text-lg font-bold text-[#141413]">
+            <h2 className="text-base sm:text-lg font-bold text-[#0F1E3A]">
               Холбоо барих мэдээлэл
             </h2>
 
             {errorMsg && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#912822]/25 bg-[#912822]/8 text-[#912822] px-3.5 py-2.5 text-xs sm:text-sm font-semibold leading-relaxed"
+                className="flex items-start gap-2 rounded-2xl border border-[#EF4444]/25 bg-[#FEF2F2] text-[#B91C1C] px-3.5 py-2.5 text-xs sm:text-sm font-semibold leading-relaxed"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
@@ -554,7 +528,7 @@ export function OrderWindow({
               <div>
                 <label
                   htmlFor="order-win-name"
-                  className="block text-sm font-semibold text-[#141413] mb-1.5"
+                  className="block text-sm font-semibold text-[#0F1E3A] mb-1.5"
                 >
                   Нэр
                 </label>
@@ -567,14 +541,14 @@ export function OrderWindow({
                     setOrderDraft((prev) => ({ ...prev, name: e.target.value }))
                   }
                   placeholder="Таны нэр"
-                  className="w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-sm text-[#141413] focus:outline-none focus:border-[#141413] disabled:opacity-60"
+                  className="w-full rounded-2xl border border-white bg-white/85 px-4 py-3 text-sm text-[#0F1E3A] focus:outline-none focus:border-[#2563EB] focus:bg-white disabled:opacity-60 shadow-inner"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="order-win-phone"
-                  className="block text-sm font-semibold text-[#141413] mb-1.5"
+                  className="block text-sm font-semibold text-[#0F1E3A] mb-1.5"
                 >
                   Утас
                 </label>
@@ -587,14 +561,14 @@ export function OrderWindow({
                     setOrderDraft((prev) => ({ ...prev, phone: e.target.value }))
                   }
                   placeholder="Утасны дугаар"
-                  className="w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-sm text-[#141413] focus:outline-none focus:border-[#141413] disabled:opacity-60"
+                  className="w-full rounded-2xl border border-white bg-white/85 px-4 py-3 text-sm text-[#0F1E3A] focus:outline-none focus:border-[#2563EB] focus:bg-white disabled:opacity-60 shadow-inner"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="order-win-address"
-                  className="block text-sm font-semibold text-[#141413] mb-1.5"
+                  className="block text-sm font-semibold text-[#0F1E3A] mb-1.5"
                 >
                   Хаяг
                 </label>
@@ -607,7 +581,7 @@ export function OrderWindow({
                     setOrderDraft((prev) => ({ ...prev, address: e.target.value }))
                   }
                   placeholder="Хот, дүүрэг, хороо, байр, тоот"
-                  className="w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-sm text-[#141413] focus:outline-none focus:border-[#141413] resize-none disabled:opacity-60"
+                  className="w-full rounded-2xl border border-white bg-white/85 px-4 py-3 text-sm text-[#0F1E3A] focus:outline-none focus:border-[#2563EB] focus:bg-white resize-none disabled:opacity-60 shadow-inner"
                 />
               </div>
             </div>
@@ -617,7 +591,7 @@ export function OrderWindow({
                 type="button"
                 onClick={handleCopy}
                 disabled={submitting}
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#525250] hover:text-[#141413] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#475D82] hover:text-[#2563EB] cursor-pointer disabled:opacity-50"
               >
                 <Copy className="h-4 w-4" />
                 <span>{copied ? 'Хууллаа' : 'Хураангуй хуулах'}</span>
@@ -626,7 +600,7 @@ export function OrderWindow({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#912822] hover:bg-[#761E19] text-white px-8 py-3 text-sm font-bold transition-colors cursor-pointer shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-8 py-3.5 text-sm font-bold transition-colors cursor-pointer shadow-[0_12px_28px_rgba(37,99,235,0.34)] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>{submitting ? 'Илгээж байна...' : 'Захиалга илгээх'}</span>

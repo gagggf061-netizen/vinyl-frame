@@ -15,7 +15,6 @@ export interface FrameMaterialInfo {
   label: string;
   shortLabel: string;
   addonPrice: number;
-  addonLabel: string;
 }
 
 export const FRAME_VERSIONS: FrameVersionInfo[] = [
@@ -69,14 +68,12 @@ export const FRAME_MATERIALS: FrameMaterialInfo[] = [
     label: 'Винил хувилбар',
     shortLabel: 'Винил',
     addonPrice: 0,
-    addonLabel: 'Үндсэн (+0₮)',
   },
   {
     id: 'gradient-acrylic',
     label: 'Градиент акрил хувилбар',
     shortLabel: 'Градиент акрил',
     addonPrice: 11000,
-    addonLabel: '+11,000₮',
   },
 ];
 

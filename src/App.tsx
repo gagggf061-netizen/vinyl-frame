@@ -13,6 +13,8 @@ import { OrderWindow } from './components/OrderWindow';
 import { ProductDetailsSection } from './components/ProductDetailsSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
 import { FloatingAudioControl } from './components/FloatingAudioControl';
+import { MusicAppShowcase } from './components/MusicAppShowcase';
+import { BottomGlassNav } from './components/BottomGlassNav';
 
 const STORAGE_KEY_V3 = 'vinyl_frame_assignments_by_frame_v3';
 const LEGACY_ASSIGNMENTS_V2 = 'vinyl_frame_blue6_assignments_v2';
@@ -454,17 +456,17 @@ export default function App() {
 
   if (spotifyCallbackState !== 'idle') {
     return (
-      <div className="min-h-[100svh] w-full bg-[#F2EFE9] text-[#141413] flex items-center justify-center p-6">
-        <div className="w-full max-w-[420px] rounded-2xl border border-black/12 bg-white p-6 text-center shadow-sm space-y-4">
+      <div className="min-h-[100svh] w-full sky-canvas text-[#0F1E3A] flex items-center justify-center p-6">
+        <div className="w-full max-w-[420px] glass-card-strong rounded-3xl p-6 text-center space-y-4">
           {spotifyCallbackState === 'exchanging' && (
             <>
-              <h1 className="text-lg font-bold text-[#141413]">Spotify холбож байна...</h1>
-              <p className="text-sm text-[#525250]">Түр хүлээнэ үү.</p>
+              <h1 className="text-lg font-bold text-[#0F1E3A]">Spotify холбож байна...</h1>
+              <p className="text-sm text-[#475D82]">Түр хүлээнэ үү.</p>
             </>
           )}
           {spotifyCallbackState === 'success' && (
             <>
-              <h1 className="text-lg font-bold text-[#141413]">
+              <h1 className="text-lg font-bold text-[#0F1E3A]">
                 Spotify холбогдлоо. Энэ цонхыг хааж болно.
               </h1>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -496,7 +498,7 @@ export default function App() {
           )}
           {spotifyCallbackState === 'error' && (
             <>
-              <h1 className="text-lg font-bold text-[#912822]">Spotify холболт амжилтгүй</h1>
+              <h1 className="text-lg font-bold text-[#B91C1C]">Spotify холболт амжилтгүй</h1>
               <p className="text-sm text-[#525250] leading-relaxed">
                 {spotifyAuthError || 'Дахин оролдоно уу.'}
               </p>
@@ -571,13 +573,52 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10, scale: 0.99 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="min-h-screen w-full bg-[#F2EFE9] text-[#141413] overflow-x-clip flex flex-col"
+            className="relative min-h-screen w-full sky-canvas text-[#0F1E3A] overflow-x-clip flex flex-col pb-20 md:pb-0"
           >
-            <main className="flex-1 w-full">
+            {/* Animated Drifting Soft Cloud Blobs Layer */}
+            <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+              <div
+                className="animate-cloud-1 absolute -top-24 -left-24 w-[380px] h-[380px] sm:w-[540px] sm:h-[540px] rounded-full blur-3xl opacity-80"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(219,234,254,0.6) 55%, rgba(219,234,254,0) 78%)',
+                }}
+              />
+              <div
+                className="animate-cloud-2 absolute top-[24%] -right-28 w-[360px] h-[360px] sm:w-[520px] sm:h-[520px] rounded-full blur-3xl opacity-75"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(147,197,253,0.68) 0%, rgba(224,242,254,0.48) 55%, rgba(224,242,254,0) 78%)',
+                }}
+              />
+              <div
+                className="animate-cloud-3 absolute bottom-[10%] left-[12%] w-[340px] h-[340px] sm:w-[480px] sm:h-[480px] rounded-full blur-3xl opacity-70"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(191,219,254,0.5) 55%, rgba(191,219,254,0) 78%)',
+                }}
+              />
+            </div>
+
+            <main className="relative z-10 flex-1 w-full">
               <HeroSection
                 isSitePlaying={isSitePlaying}
                 onScrollToProduct={scrollToProduct}
                 onOpenCustomizer={() => navigateTo('songs')}
+                onSelectFrame={handleSelectFrame}
+                selectedVersion={selectedVersion}
+                selectedMaterial={selectedMaterial}
+              />
+
+              <MusicAppShowcase
+                selectedFrame={selectedFrame}
+                selectedVersion={selectedVersion}
+                isSitePlaying={isSitePlaying}
+                onToggleSiteAudio={handleToggleSiteAudio}
+                onSelectFrame={handleSelectFrame}
+                onSelectVersion={handleSelectVersion}
+                onOpenSongsWindow={() => navigateTo('songs')}
+                onScrollToProduct={scrollToProduct}
               />
 
               <FrameShowcaseMain
@@ -601,26 +642,26 @@ export default function App() {
               <HowItWorksSection />
             </main>
 
-            {/* Quiet Footer */}
-            <footer className="w-full bg-[#121316] text-[#C8C3BA] py-10 sm:py-12 border-t border-white/8">
-              <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            {/* Quiet Navy Glass Footer */}
+            <footer className="relative z-10 w-full bg-[#0F1E3A] text-[#CBD5E1] py-10 sm:py-12 border-t border-white/10">
+              <div className="max-w-[1060px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div>
-                  <p className="font-display text-xl font-bold tracking-[0.04em] text-[#F2EFE9]">
+                  <p className="font-display text-xl font-bold tracking-[0.04em] text-white">
                     VINYL FRAME
                   </p>
-                  <p className="text-xs text-[#9C978E] mt-1">
+                  <p className="text-xs text-[#94A3B8] mt-1">
                     6 · 9 · 12 · 16 дисктэй NFC винил дууны жааз
                   </p>
                 </div>
 
-                <nav className="flex flex-wrap items-center gap-6 text-xs font-medium">
-                  <a href="#product" className="hover:text-[#F2EFE9] transition-colors">
+                <nav className="flex flex-wrap items-center gap-6 text-xs font-semibold">
+                  <a href="#product" className="hover:text-white transition-colors">
                     Жаазны төрлүүд
                   </a>
-                  <a href="#details" className="hover:text-[#F2EFE9] transition-colors">
+                  <a href="#details" className="hover:text-white transition-colors">
                     Дэлгэрэнгүй мэдээлэл
                   </a>
-                  <a href="#how-it-works" className="hover:text-[#F2EFE9] transition-colors">
+                  <a href="#how-it-works" className="hover:text-white transition-colors">
                     Хэрхэн ажилладаг
                   </a>
                 </nav>
@@ -631,7 +672,25 @@ export default function App() {
       </AnimatePresence>
 
       {activeView !== 'songs' && (
-        <FloatingAudioControl isPlaying={isSitePlaying} onToggle={handleToggleSiteAudio} />
+        <>
+          <FloatingAudioControl isPlaying={isSitePlaying} onToggle={handleToggleSiteAudio} />
+          <BottomGlassNav
+            activeView={activeView}
+            onGoHome={() => {
+              navigateTo('main');
+            }}
+            onGoFrame={() => {
+              if (activeView !== 'main') {
+                navigateTo('main');
+                window.setTimeout(scrollToProduct, 120);
+              } else {
+                scrollToProduct();
+              }
+            }}
+            onGoSongs={() => navigateTo('songs')}
+            onGoOrder={() => navigateTo('order')}
+          />
+        </>
       )}
     </MotionConfig>
   );
