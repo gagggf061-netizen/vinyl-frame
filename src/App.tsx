@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MotionConfig } from 'framer-motion';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { FRAME_PRODUCTS } from './data/catalog';
 import { DEFAULT_FRAME_BACKGROUND, sanitizeFrameBackground } from './data/frameBackgrounds';
 import { FrameMaterialId, FrameVersionId } from './data/frameVersions';
 import { AppView, DiscAssignments, FrameBackgroundState, Song, SpotifySession } from './types';
 import { getSavedSpotifySession, handleSpotifyCallback } from './utils/spotifyAuth';
+import { ambientVinylPlayer } from './utils/ambientAudio';
 import { HeroSection } from './components/HeroSection';
 import { FrameShowcaseMain } from './components/FrameShowcaseMain';
 import { SongPickerWindow } from './components/SongPickerWindow';
 import { OrderWindow } from './components/OrderWindow';
 import { ProductDetailsSection } from './components/ProductDetailsSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
+import { FloatingAudioControl } from './components/FloatingAudioControl';
 
 const STORAGE_KEY_V3 = 'vinyl_frame_assignments_by_frame_v3';
 const LEGACY_ASSIGNMENTS_V2 = 'vinyl_frame_blue6_assignments_v2';
@@ -194,6 +196,15 @@ export default function App() {
     return params.get('code') || params.get('error') ? 'exchanging' : 'idle';
   });
 
+  const [isSitePlaying, setIsSitePlaying] = useState(false);
+  const userPausedAmbientRef = useRef(false);
+  const ambientStartedOnceRef = useRef(false);
+  const activeViewRef = useRef<AppView>(activeView);
+
+  useEffect(() => {
+    activeViewRef.current = activeView;
+  }, [activeView]);
+
   const selectedFrame = useMemo(
     () => FRAME_PRODUCTS.find((f) => f.id === selectedFrameId) || FRAME_PRODUCTS[0],
     [selectedFrameId]
@@ -205,6 +216,10 @@ export default function App() {
   );
 
   const navigateTo = useCallback((view: AppView) => {
+    if (view === 'songs') {
+      ambientVinylPlayer.pause();
+      setIsSitePlaying(false);
+    }
     setActiveView(view);
     try {
       localStorage.setItem(ACTIVE_VIEW_KEY, view);
@@ -212,6 +227,102 @@ export default function App() {
       // Ignore
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleToggleSiteAudio = useCallback(() => {
+    if (ambientVinylPlayer.isPlaying()) {
+      userPausedAmbientRef.current = true;
+      ambientVinylPlayer.pause();
+      setIsSitePlaying(false);
+      return;
+    }
+    userPausedAmbientRef.current = false;
+    void ambientVinylPlayer.play().then((started) => {
+      if (started) {
+        ambientStartedOnceRef.current = true;
+        setIsSitePlaying(true);
+      }
+    });
+  }, []);
+
+  // Autoplay gentle ambient demo vinyl music on site enter; fall back to one-time first tap
+  useEffect(() => {
+    if (spotifyCallbackState !== 'idle') return;
+    let disposed = false;
+    let listenersAttached = false;
+
+    const detachGestureListeners = () => {
+      if (!listenersAttached) return;
+      listenersAttached = false;
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('touchstart', handleFirstGesture);
+      window.removeEventListener('click', handleFirstGesture);
+    };
+
+    const handleFirstGesture = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-ambient-toggle]')) {
+        detachGestureListeners();
+        return;
+      }
+      if (
+        disposed ||
+        userPausedAmbientRef.current ||
+        ambientStartedOnceRef.current ||
+        activeViewRef.current !== 'main'
+      ) {
+        if (userPausedAmbientRef.current || ambientStartedOnceRef.current) {
+          detachGestureListeners();
+        }
+        return;
+      }
+      void ambientVinylPlayer.play().then((started) => {
+        if (disposed) return;
+        if (started) {
+          ambientStartedOnceRef.current = true;
+          setIsSitePlaying(true);
+          detachGestureListeners();
+        }
+      });
+    };
+
+    const attachGestureListeners = () => {
+      if (listenersAttached) return;
+      listenersAttached = true;
+      window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
+      window.addEventListener('touchstart', handleFirstGesture, { passive: true });
+      window.addEventListener('click', handleFirstGesture, { passive: true });
+    };
+
+    if (activeViewRef.current === 'main' && !userPausedAmbientRef.current) {
+      void ambientVinylPlayer
+        .play()
+        .then((started) => {
+          if (disposed) return;
+          if (started) {
+            ambientStartedOnceRef.current = true;
+            setIsSitePlaying(true);
+          } else {
+            attachGestureListeners();
+          }
+        })
+        .catch(() => {
+          if (!disposed) attachGestureListeners();
+        });
+    } else {
+      attachGestureListeners();
+    }
+
+    return () => {
+      disposed = true;
+      detachGestureListeners();
+    };
+  }, [spotifyCallbackState]);
+
+  useEffect(() => {
+    return () => {
+      ambientVinylPlayer.destroy();
+    };
   }, []);
 
   const scrollToProduct = useCallback(() => {
@@ -408,86 +519,119 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {activeView === 'songs' ? (
-        <SongPickerWindow
-          selectedFrame={selectedFrame}
-          assignments={currentAssignments}
-          onUpdateAssignments={handleUpdateCurrentAssignments}
-          uploadedCoverUrl={uploadedCoverUrl}
-          onUploadCoverUrl={handleUploadCoverUrl}
-          frameBackground={frameBackground}
-          onChangeFrameBackground={handleChangeFrameBackground}
-          spotifySession={spotifySession}
-          onSpotifySessionUpdated={handleSpotifySessionUpdated}
-          onSpotifySessionCleared={handleSpotifySessionCleared}
-          spotifyAuthError={spotifyAuthError}
-          onBack={() => navigateTo('main')}
-        />
-      ) : activeView === 'order' ? (
-        <OrderWindow
-          selectedFrame={selectedFrame}
-          selectedVersion={selectedVersion}
-          selectedMaterial={selectedMaterial}
-          assignments={currentAssignments}
-          uploadedCoverUrl={uploadedCoverUrl}
-          frameBackground={frameBackground}
-          onBack={() => navigateTo('main')}
-          onOpenSongs={() => navigateTo('songs')}
-        />
-      ) : (
-        <div className="min-h-screen w-full bg-[#F2EFE9] text-[#141413] overflow-x-clip flex flex-col">
-          <main className="flex-1 w-full">
-            <HeroSection
-              onScrollToProduct={scrollToProduct}
-              onOpenCustomizer={() => navigateTo('songs')}
-            />
-
-            <FrameShowcaseMain
+      <AnimatePresence mode="wait">
+        {activeView === 'songs' ? (
+          <motion.div
+            key="songs"
+            initial={{ opacity: 0, y: 14, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.99 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full"
+          >
+            <SongPickerWindow
               selectedFrame={selectedFrame}
-              onSelectFrame={handleSelectFrame}
+              assignments={currentAssignments}
+              onUpdateAssignments={handleUpdateCurrentAssignments}
+              uploadedCoverUrl={uploadedCoverUrl}
+              onUploadCoverUrl={handleUploadCoverUrl}
+              frameBackground={frameBackground}
+              onChangeFrameBackground={handleChangeFrameBackground}
+              spotifySession={spotifySession}
+              onSpotifySessionUpdated={handleSpotifySessionUpdated}
+              onSpotifySessionCleared={handleSpotifySessionCleared}
+              spotifyAuthError={spotifyAuthError}
+              onBack={() => navigateTo('main')}
+            />
+          </motion.div>
+        ) : activeView === 'order' ? (
+          <motion.div
+            key="order"
+            initial={{ opacity: 0, y: 14, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.99 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full"
+          >
+            <OrderWindow
+              selectedFrame={selectedFrame}
               selectedVersion={selectedVersion}
-              onSelectVersion={handleSelectVersion}
               selectedMaterial={selectedMaterial}
-              onSelectMaterial={handleSelectMaterial}
               assignments={currentAssignments}
               uploadedCoverUrl={uploadedCoverUrl}
               frameBackground={frameBackground}
-              onChangeFrameBackground={handleChangeFrameBackground}
-              onOpenSongsWindow={() => navigateTo('songs')}
-              onOpenOrderWindow={() => navigateTo('order')}
+              onBack={() => navigateTo('main')}
+              onOpenSongs={() => navigateTo('songs')}
             />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="main"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10, scale: 0.99 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="min-h-screen w-full bg-[#F2EFE9] text-[#141413] overflow-x-clip flex flex-col"
+          >
+            <main className="flex-1 w-full">
+              <HeroSection
+                isSitePlaying={isSitePlaying}
+                onScrollToProduct={scrollToProduct}
+                onOpenCustomizer={() => navigateTo('songs')}
+              />
 
-            <ProductDetailsSection />
+              <FrameShowcaseMain
+                isSitePlaying={isSitePlaying}
+                selectedFrame={selectedFrame}
+                onSelectFrame={handleSelectFrame}
+                selectedVersion={selectedVersion}
+                onSelectVersion={handleSelectVersion}
+                selectedMaterial={selectedMaterial}
+                onSelectMaterial={handleSelectMaterial}
+                assignments={currentAssignments}
+                uploadedCoverUrl={uploadedCoverUrl}
+                frameBackground={frameBackground}
+                onChangeFrameBackground={handleChangeFrameBackground}
+                onOpenSongsWindow={() => navigateTo('songs')}
+                onOpenOrderWindow={() => navigateTo('order')}
+              />
 
-            <HowItWorksSection />
-          </main>
+              <ProductDetailsSection />
 
-          {/* Quiet Footer */}
-          <footer className="w-full bg-[#121316] text-[#C8C3BA] py-10 sm:py-12 border-t border-white/8">
-            <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-              <div>
-                <p className="font-display text-xl font-bold tracking-[0.04em] text-[#F2EFE9]">
-                  VINYL FRAME
-                </p>
-                <p className="text-xs text-[#9C978E] mt-1">
-                  6 · 9 · 12 · 16 дисктэй NFC винил дууны жааз
-                </p>
+              <HowItWorksSection />
+            </main>
+
+            {/* Quiet Footer */}
+            <footer className="w-full bg-[#121316] text-[#C8C3BA] py-10 sm:py-12 border-t border-white/8">
+              <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <div>
+                  <p className="font-display text-xl font-bold tracking-[0.04em] text-[#F2EFE9]">
+                    VINYL FRAME
+                  </p>
+                  <p className="text-xs text-[#9C978E] mt-1">
+                    6 · 9 · 12 · 16 дисктэй NFC винил дууны жааз
+                  </p>
+                </div>
+
+                <nav className="flex flex-wrap items-center gap-6 text-xs font-medium">
+                  <a href="#product" className="hover:text-[#F2EFE9] transition-colors">
+                    Жаазны төрлүүд
+                  </a>
+                  <a href="#details" className="hover:text-[#F2EFE9] transition-colors">
+                    Дэлгэрэнгүй мэдээлэл
+                  </a>
+                  <a href="#how-it-works" className="hover:text-[#F2EFE9] transition-colors">
+                    Хэрхэн ажилладаг
+                  </a>
+                </nav>
               </div>
+            </footer>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-              <nav className="flex flex-wrap items-center gap-6 text-xs font-medium">
-                <a href="#product" className="hover:text-[#F2EFE9] transition-colors">
-                  Жаазны төрлүүд
-                </a>
-                <a href="#details" className="hover:text-[#F2EFE9] transition-colors">
-                  Дэлгэрэнгүй мэдээлэл
-                </a>
-                <a href="#how-it-works" className="hover:text-[#F2EFE9] transition-colors">
-                  Хэрхэн ажилладаг
-                </a>
-              </nav>
-            </div>
-          </footer>
-        </div>
+      {activeView !== 'songs' && (
+        <FloatingAudioControl isPlaying={isSitePlaying} onToggle={handleToggleSiteAudio} />
       )}
     </MotionConfig>
   );

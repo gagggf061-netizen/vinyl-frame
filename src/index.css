@@ -38,6 +38,56 @@
   }
 }
 
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(10deg);
+  }
+}
+
+@keyframes float-drift {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(8px, -12px, 0) rotate(-8deg);
+  }
+  66% {
+    transform: translate3d(-6px, 6px, 0) rotate(6deg);
+  }
+}
+
+@keyframes backlight-pulse {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes eq-bounce {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes shimmer-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
 @keyframes marquee-left {
   0% {
     transform: translate3d(0, 0, 0);
@@ -60,16 +110,69 @@
   animation: vinyl-spin 24s linear infinite;
 }
 
+.animate-vinyl-active {
+  animation: vinyl-spin 6.5s linear infinite;
+}
+
 .animate-vinyl-play {
   animation: vinyl-spin 4.2s linear infinite;
 }
 
+.animate-float-gentle {
+  animation: float-gentle 7.5s ease-in-out infinite;
+}
+
+.animate-float-drift {
+  animation: float-drift 10s ease-in-out infinite;
+}
+
+.animate-backlight-pulse {
+  animation: backlight-pulse 3.8s ease-in-out infinite;
+}
+
+.animate-eq-1 {
+  animation: eq-bounce 0.72s ease-in-out infinite;
+}
+
+.animate-eq-2 {
+  animation: eq-bounce 0.9s ease-in-out 0.15s infinite;
+}
+
+.animate-eq-3 {
+  animation: eq-bounce 0.65s ease-in-out 0.3s infinite;
+}
+
+.animate-eq-4 {
+  animation: eq-bounce 0.82s ease-in-out 0.45s infinite;
+}
+
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-120%);
+  animation: shimmer-slide 4.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
 .animate-marquee-left {
-  animation: marquee-left 42s linear infinite;
+  animation: marquee-left 36s linear infinite;
 }
 
 .animate-marquee-right {
-  animation: marquee-right 48s linear infinite;
+  animation: marquee-right 44s linear infinite;
 }
 
 .marquee-track:hover .animate-marquee-left,
@@ -79,9 +182,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-vinyl-slow,
+  .animate-vinyl-active,
   .animate-vinyl-play,
+  .animate-float-gentle,
+  .animate-float-drift,
+  .animate-backlight-pulse,
+  .animate-eq-1,
+  .animate-eq-2,
+  .animate-eq-3,
+  .animate-eq-4,
   .animate-marquee-left,
-  .animate-marquee-right {
+  .animate-marquee-right,
+  .animate-shimmer::after {
     animation: none !important;
   }
 }

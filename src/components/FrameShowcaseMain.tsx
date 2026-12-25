@@ -31,6 +31,7 @@ interface FrameShowcaseMainProps {
   onChangeFrameBackground: (next: FrameBackgroundState) => void;
   onOpenSongsWindow: () => void;
   onOpenOrderWindow: () => void;
+  isSitePlaying?: boolean;
 }
 
 export function FrameShowcaseMain({
@@ -46,6 +47,7 @@ export function FrameShowcaseMain({
   onChangeFrameBackground,
   onOpenSongsWindow,
   onOpenOrderWindow,
+  isSitePlaying = false,
 }: FrameShowcaseMainProps) {
   const [showVersionInfo, setShowVersionInfo] = useState(false);
   const [bluetoothNote, setBluetoothNote] = useState<string | null>(null);
@@ -106,7 +108,13 @@ export function FrameShowcaseMain({
     >
       <div className="w-full max-w-[780px] mx-auto px-4 sm:px-6 space-y-6 sm:space-y-7">
         {/* Heading + live price + assigned counter */}
-        <div className="flex items-end justify-between gap-3">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          className="flex items-end justify-between gap-3"
+        >
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#912822]">NFC винил дууны жааз</p>
             <h2 className="text-2xl sm:text-3xl font-bold leading-tight text-[#141413] mt-0.5">
@@ -119,18 +127,36 @@ export function FrameShowcaseMain({
               {assignedCount}/{selectedFrame.discCount}
             </span>
           </div>
-        </div>
+        </motion.div>
 
-        {/* Large Frame Photo directly on page (NO white card) — tapping opens separate Songs window */}
-        <button
+        {/* Large Frame Photo directly on page — tapping opens separate Songs window */}
+        <motion.button
           type="button"
           onClick={onOpenSongsWindow}
+          initial={{ opacity: 0, y: 22, scale: 0.98 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.2 }}
+          whileHover={{ y: -3 }}
+          whileTap={{ scale: 0.99 }}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           aria-label="Жааз дээр дарж дуу сонгох цонх нээх"
           className="group relative block w-full text-left cursor-pointer focus:outline-none"
         >
+          {/* Ambient warm backlight pulse behind the frame */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute -inset-3 sm:-inset-5 rounded-3xl transition-opacity duration-700 ${
+              isSitePlaying ? 'opacity-100 animate-backlight-pulse' : 'opacity-45'
+            }`}
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 50%, rgba(255,196,102,0.58) 0%, rgba(255,148,54,0.22) 50%, rgba(255,148,54,0) 78%)',
+            }}
+          />
+
           <div
             style={{ aspectRatio: selectedFrame.aspectRatioCss }}
-            className="relative w-full select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.01] group-active:scale-[0.99]"
+            className="relative z-10 w-full select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.008]"
           >
             <img
               src={selectedFrame.imageUrl}
@@ -186,7 +212,7 @@ export function FrameShowcaseMain({
           <p className="mt-3 text-center text-xs sm:text-sm font-medium text-[#525250] group-hover:text-[#912822] transition-colors">
             Жааз дээр дарж дуугаа сонгох цонх нээнэ үү
           </p>
-        </button>
+        </motion.button>
 
         {/* Inner white backing background switcher */}
         <FrameBackgroundPicker

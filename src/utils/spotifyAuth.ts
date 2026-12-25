@@ -7,7 +7,9 @@ const CLIENT_ID_KEY = 'vinyl_frame_spotify_client_id';
 const STATE_KEY = 'vinyl_frame_spotify_oauth_state';
 
 export const SPOTIFY_SCOPES =
-  'user-read-private playlist-read-private playlist-read-collaborative user-library-read';
+  'user-read-recently-played user-top-read user-library-read playlist-read-private playlist-read-collaborative user-read-private';
+
+export const PRODUCTION_REDIRECT_URI = 'https://vinyl-frame-eight.vercel.app/';
 
 export function getRedirectUri(): string {
   if (typeof window === 'undefined') return '';
@@ -396,4 +398,35 @@ export async function fetchSpotifyPlaylistTracks(
   return (data.items || [])
     .filter((i): i is { track: SpotifyTrackRaw } => Boolean(i.track && i.track.id))
     .map(({ track: t }, idx) => mapSpotifyTrack(t, idx + 200));
+}
+
+export async function fetchSpotifyRecentlyPlayed(accessToken: string): Promise<Song[]> {
+  const res = await fetch('https://api.spotify.com/v1/me/player/recently-played?limit=20', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status === 401) throw new Error('SPOTIFY_UNAUTHORIZED');
+  if (!res.ok) throw new Error('Сүүлд сонссон дууг уншиж чадсангүй.');
+  const data = (await res.json()) as { items?: { track: SpotifyTrackRaw | null }[] };
+  const seen = new Set<string>();
+  const unique: Song[] = [];
+  (data.items || []).forEach((item, idx) => {
+    const t = item.track;
+    if (t && t.id && !seen.has(t.id)) {
+      seen.add(t.id);
+      unique.push(mapSpotifyTrack(t, idx + 300));
+    }
+  });
+  return unique;
+}
+
+export async function fetchSpotifySavedTracks(accessToken: string): Promise<Song[]> {
+  const res = await fetch('https://api.spotify.com/v1/me/tracks?limit=25', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status === 401) throw new Error('SPOTIFY_UNAUTHORIZED');
+  if (!res.ok) throw new Error('Хадгалсан дуунуудыг уншиж чадсангүй.');
+  const data = (await res.json()) as { items?: { track: SpotifyTrackRaw | null }[] };
+  return (data.items || [])
+    .filter((i): i is { track: SpotifyTrackRaw } => Boolean(i.track && i.track.id))
+    .map(({ track: t }, idx) => mapSpotifyTrack(t, idx + 400));
 }

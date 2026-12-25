@@ -4,11 +4,9 @@ import {
   ArrowLeft,
   Check,
   Disc3,
-  ExternalLink,
   GripVertical,
   ImagePlus,
   Lightbulb,
-  Link2,
   Maximize2,
   Music,
   Pause,
@@ -32,13 +30,12 @@ import {
 } from '../data/catalog';
 import { DiscAssignments, FrameBackgroundState, FrameProduct, Playlist, Song, SpotifySession, StudioSource } from '../types';
 import {
-  buildPastedSpotifySong,
   buildSpotifyEmbedUrl,
   clearSpotifySession,
   fetchSpotifyLibrary,
   fetchSpotifyPlaylistTracks,
-  fetchSpotifyTrackById,
-  parseSpotifyTrackId,
+  fetchSpotifyRecentlyPlayed,
+  fetchSpotifySavedTracks,
   refreshSpotifySession,
   searchSpotifyTracks,
 } from '../utils/spotifyAuth';
@@ -296,17 +293,16 @@ export function SongPickerWindow({
   const [hoverTarget, setHoverTarget] = useState<DropTarget>(null);
   const hoverTargetRef = useRef<DropTarget>(null);
 
-  // Spotify data
+  // Spotify data (4 account tabs: recent / playlists / saved / search)
+  const [spotifyTab, setSpotifyTab] = useState<'recent' | 'playlists' | 'saved' | 'search'>('recent');
   const [spotifyResults, setSpotifyResults] = useState<Song[]>([]);
+  const [spotifyRecent, setSpotifyRecent] = useState<Song[]>([]);
+  const [spotifySaved, setSpotifySaved] = useState<Song[]>([]);
   const [spotifyPlaylists, setSpotifyPlaylists] = useState<Playlist[]>([]);
+  const [spotifyPlaylistTracks, setSpotifyPlaylistTracks] = useState<Song[]>([]);
   const [spotifyLoading, setSpotifyLoading] = useState(false);
   const [spotifyError, setSpotifyError] = useState<string | null>(null);
   const [spotifyReconnectMessage, setSpotifyReconnectMessage] = useState<string | null>(null);
-  const [pasteLinkInput, setPasteLinkInput] = useState('');
-  const [pasteLinkError, setPasteLinkError] = useState<string | null>(null);
-  const [pasteLinkLoading, setPasteLinkLoading] = useState(false);
-  const [pastedSpotifySong, setPastedSpotifySong] = useState<Song | null>(null);
-  const [activeEmbedTrackId, setActiveEmbedTrackId] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const mp3InputRef = useRef<HTMLInputElement | null>(null);
@@ -442,29 +438,42 @@ export function SongPickerWindow({
   const runWithSpotifyTokenRef = useRef(runWithSpotifyToken);
   runWithSpotifyTokenRef.current = runWithSpotifyToken;
 
-  // Spotify library fetch
+  // Spotify account data fetch (playlists + recently played + saved tracks)
   useEffect(() => {
     if (!spotifySession) {
       setSpotifyPlaylists([]);
       setSpotifyResults([]);
+      setSpotifyRecent([]);
+      setSpotifySaved([]);
+      setSpotifyPlaylistTracks([]);
       setUseSpotifyMode(false);
       return;
     }
     setSpotifyReconnectMessage(null);
     let cancelled = false;
-    runWithSpotifyTokenRef
-      .current(spotifySession, (token) => fetchSpotifyLibrary(token))
-      .then(({ playlists }) => {
-        if (!cancelled) {
-          setSpotifyPlaylists(playlists);
-          setSpotifyError(null);
-          if (chosenSource === 'spotify') setUseSpotifyMode(true);
-        }
+    setSpotifyLoading(true);
+    Promise.allSettled([
+      runWithSpotifyTokenRef.current(spotifySession, (token) => fetchSpotifyLibrary(token)),
+      runWithSpotifyTokenRef.current(spotifySession, (token) => fetchSpotifyRecentlyPlayed(token)),
+      runWithSpotifyTokenRef.current(spotifySession, (token) => fetchSpotifySavedTracks(token)),
+    ])
+      .then(([libRes, recentRes, savedRes]) => {
+        if (cancelled) return;
+        let hasError = false;
+        if (libRes.status === 'fulfilled') setSpotifyPlaylists(libRes.value.playlists);
+        else if (!(libRes.reason instanceof Error && libRes.reason.message === 'SPOTIFY_UNAUTHORIZED')) hasError = true;
+
+        if (recentRes.status === 'fulfilled') setSpotifyRecent(recentRes.value);
+        else if (!(recentRes.reason instanceof Error && recentRes.reason.message === 'SPOTIFY_UNAUTHORIZED')) hasError = true;
+
+        if (savedRes.status === 'fulfilled') setSpotifySaved(savedRes.value);
+        else if (!(savedRes.reason instanceof Error && savedRes.reason.message === 'SPOTIFY_UNAUTHORIZED')) hasError = true;
+
+        setSpotifyError(hasError ? 'Spotify-ийн зарим мэдээллийг ачааллаж чадсангүй.' : null);
+        if (chosenSource === 'spotify') setUseSpotifyMode(true);
       })
-      .catch((err) => {
-        if (!cancelled && !(err instanceof Error && err.message === 'SPOTIFY_UNAUTHORIZED')) {
-          setSpotifyError('Spotify сан ачааллахад алдаа гарлаа.');
-        }
+      .finally(() => {
+        if (!cancelled) setSpotifyLoading(false);
       });
     return () => {
       cancelled = true;
@@ -472,7 +481,7 @@ export function SongPickerWindow({
   }, [spotifySession, chosenSource]);
 
   useEffect(() => {
-    if (!spotifySession || !useSpotifyMode || !searchQuery.trim()) return;
+    if (!spotifySession || !useSpotifyMode || spotifyTab !== 'search' || !searchQuery.trim()) return;
     const handle = window.setTimeout(() => {
       setSpotifyLoading(true);
       setSpotifyError(null);
@@ -487,62 +496,7 @@ export function SongPickerWindow({
         .finally(() => setSpotifyLoading(false));
     }, 350);
     return () => window.clearTimeout(handle);
-  }, [searchQuery, spotifySession, useSpotifyMode]);
-
-  const handleLoadPastedSpotifyLink = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setPasteLinkError(null);
-    const trackId = parseSpotifyTrackId(pasteLinkInput);
-    if (!trackId) {
-      setPasteLinkError(
-        'Зөв Spotify дууны холбоос оруулна уу (жишээ нь: https://open.spotify.com/track/...).'
-      );
-      setPastedSpotifySong(null);
-      return;
-    }
-
-    const baseSong = buildPastedSpotifySong(trackId);
-    setPastedSpotifySong(baseSong);
-    setActiveEmbedTrackId(trackId);
-    setPasteLinkLoading(true);
-
-    try {
-      if (spotifySession) {
-        try {
-          const full = await runWithSpotifyTokenRef.current(spotifySession, (token) =>
-            fetchSpotifyTrackById(token, trackId)
-          );
-          if (full) {
-            setPastedSpotifySong(full);
-            showNotice(`Spotify дуу бэлэн боллоо: "${full.title}"`);
-            return;
-          }
-        } catch {
-          // Fallback to public oEmbed below
-        }
-      }
-
-      const oembedRes = await fetch(
-        `https://open.spotify.com/oembed?url=${encodeURIComponent(baseSong.spotifyUrl || '')}`
-      );
-      if (oembedRes.ok) {
-        const meta = (await oembedRes.json()) as { title?: string; thumbnail_url?: string };
-        const enriched = buildPastedSpotifySong(trackId, {
-          title: meta.title || baseSong.title,
-          artist: 'Spotify',
-          artworkUrl: meta.thumbnail_url,
-        });
-        setPastedSpotifySong(enriched);
-        showNotice(`Spotify дуу бэлэн боллоо: "${enriched.title}"`);
-        return;
-      }
-      showNotice('Spotify тоглуулагч бэлэн боллоо');
-    } catch {
-      showNotice('Spotify тоглуулагч бэлэн боллоо');
-    } finally {
-      setPasteLinkLoading(false);
-    }
-  };
+  }, [searchQuery, spotifySession, useSpotifyMode, spotifyTab]);
 
   const usesRealAudio = Boolean(currentSong?.audioUrl);
   usesRealAudioRef.current = usesRealAudio;
@@ -583,8 +537,6 @@ export function SongPickerWindow({
           // Ignore
         }
       }
-      // Spotify tracks without preview_url play through the real Spotify embed player
-      setActiveEmbedTrackId(currentSong.spotifyTrackId);
     } else {
       if (audioRef.current) {
         try {
@@ -743,7 +695,6 @@ export function SongPickerWindow({
     setCurrentTime(0);
     setDuration(nextDuration);
     if (song.source === 'spotify' && !song.audioUrl && song.spotifyTrackId) {
-      setActiveEmbedTrackId(song.spotifyTrackId);
       setIsPlaying(false);
     } else {
       setIsPlaying(true);
@@ -941,24 +892,26 @@ export function SongPickerWindow({
   );
 
   const filteredSongs = useMemo(() => {
-    let base: Song[] =
-      useSpotifyMode && spotifySession
-        ? spotifyResults
-        : activeCategory === 'mp3'
-          ? uploadedSongs
-          : allLocalSongs;
+    if (useSpotifyMode && spotifySession) {
+      if (spotifyTab === 'recent') return spotifyRecent;
+      if (spotifyTab === 'saved') return spotifySaved;
+      if (spotifyTab === 'playlists') return spotifyPlaylistTracks;
+      return spotifyResults;
+    }
 
-    if (!useSpotifyMode && activeCategory !== 'all' && activeCategory !== 'mp3') {
+    let base: Song[] = activeCategory === 'mp3' ? uploadedSongs : allLocalSongs;
+
+    if (activeCategory !== 'all' && activeCategory !== 'mp3') {
       base = base.filter((s) =>
         s.genre.toLowerCase().includes(activeCategory.toLowerCase())
       );
     }
-    if (!useSpotifyMode && selectedPlaylistId) {
+    if (selectedPlaylistId) {
       const pl = MONGOLIAN_PLAYLISTS.find((p) => p.id === selectedPlaylistId);
       if (pl) base = base.filter((s) => pl.songIds.includes(s.id));
     }
     const q = searchQuery.trim().toLowerCase();
-    if (q && !useSpotifyMode) {
+    if (q) {
       base = base.filter(
         (s) =>
           s.title.toLowerCase().includes(q) ||
@@ -970,6 +923,10 @@ export function SongPickerWindow({
   }, [
     useSpotifyMode,
     spotifySession,
+    spotifyTab,
+    spotifyRecent,
+    spotifySaved,
+    spotifyPlaylistTracks,
     spotifyResults,
     activeCategory,
     uploadedSongs,
@@ -1018,9 +975,10 @@ export function SongPickerWindow({
         const tracks = await runWithSpotifyToken(spotifySession, (token) =>
           fetchSpotifyPlaylistTracks(token, pl.id)
         );
-        setSpotifyResults(tracks);
+        setSpotifyPlaylistTracks(tracks);
         setSelectedPlaylistId(pl.id);
         setUseSpotifyMode(true);
+        setSpotifyTab('playlists');
         if (tracks[0]) playSongOnBigDisc(tracks[0]);
       } catch (err) {
         if (!(err instanceof Error && err.message === 'SPOTIFY_UNAUTHORIZED')) {
@@ -1113,7 +1071,7 @@ export function SongPickerWindow({
                 <Disc3 className="h-6 w-6" />
               </span>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-lg font-bold text-[#141413]">Spotify холбох</p>
+                <p className="text-lg font-bold text-[#141413]">Spotify account-аар холбох</p>
                 <p className="text-sm text-[#525250] leading-relaxed">
                   Өөрийн Spotify бүртгэлээс дуу, плейлистээ хайж жаазны дискүүдэд онооно.
                 </p>
@@ -1550,7 +1508,7 @@ export function SongPickerWindow({
               }`}
             >
               <Disc3 className="h-3.5 w-3.5" />
-              <span>{spotifySession ? 'Spotify холбогдсон' : 'Spotify холбох'}</span>
+              <span>{spotifySession ? 'Spotify холбогдсон' : 'Spotify account-аар холбох'}</span>
             </button>
             <button
               type="button"
@@ -1600,105 +1558,75 @@ export function SongPickerWindow({
             </div>
           )}
 
-          {showSpotifySetup && (
-            <SpotifyConnectPanel
-              key={spotifyReconnectMessage || spotifyAuthError || 'spotify-panel'}
-              session={spotifySession}
-              onSessionUpdated={(nextSession) => {
-                onSpotifySessionUpdated(nextSession);
-                setSpotifyReconnectMessage(null);
-                setChosenSource('spotify');
-                setUseSpotifyMode(true);
-                showNotice('Spotify амжилттай холбогдлоо');
-              }}
-              onSessionCleared={() => {
-                onSpotifySessionCleared();
-                setUseSpotifyMode(false);
-                setChosenSource('demo');
-              }}
-              onClose={() => setShowSpotifySetup(false)}
-              authError={spotifyReconnectMessage || spotifyAuthError}
-            />
-          )}
+          <AnimatePresence>
+            {showSpotifySetup && (
+              <SpotifyConnectPanel
+                key={spotifyReconnectMessage || spotifyAuthError || 'spotify-panel'}
+                session={spotifySession}
+                onSessionUpdated={(nextSession) => {
+                  onSpotifySessionUpdated(nextSession);
+                  setSpotifyReconnectMessage(null);
+                  setChosenSource('spotify');
+                  setUseSpotifyMode(true);
+                  setSpotifyTab('recent');
+                  showNotice('Spotify амжилттай холбогдлоо');
+                }}
+                onSessionCleared={() => {
+                  onSpotifySessionCleared();
+                  setUseSpotifyMode(false);
+                  setChosenSource('demo');
+                }}
+                onClose={() => setShowSpotifySetup(false)}
+                authError={spotifyReconnectMessage || spotifyAuthError}
+              />
+            )}
+          </AnimatePresence>
 
-          {/* Spotify link paste card — works with or without connecting Spotify */}
-          <div className="rounded-2xl border border-black/12 bg-white p-4 shadow-sm space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-0.5">
-                <h4 className="text-sm font-bold text-[#141413] flex items-center gap-1.5">
-                  <Link2 className="h-4 w-4 text-[#1DB954] shrink-0" />
-                  <span>Spotify дууны холбоос оруулах</span>
-                </h4>
-                <p className="text-xs text-[#525250] leading-relaxed">
-                  Бүртгэл холбохгүйгээр <span className="font-mono">open.spotify.com/track/...</span> холбоос буулгаад шууд сонсож, дискэндээ онооно уу.
+          {/* 4 Spotify Account Library Tabs when connected */}
+          {spotifySession && (
+            <div className="rounded-2xl border border-black/10 bg-white p-3 sm:p-4 shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#141413]">
+                  Spotify сан · {spotifySession.displayName || 'Холбогдсон'}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setUseSpotifyMode((v) => !v)}
+                  className="text-xs font-semibold text-[#912822] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  {useSpotifyMode ? 'Демо/MP3 үзэх' : 'Spotify үзэх'}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {[
+                  { id: 'recent' as const, label: 'Сүүлд сонссон' },
+                  { id: 'playlists' as const, label: 'Плейлистүүд' },
+                  { id: 'saved' as const, label: 'Хадгалсан' },
+                  { id: 'search' as const, label: 'Хайх' },
+                ].map((tab) => {
+                  const active = useSpotifyMode && spotifyTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setChosenSource('spotify');
+                        setUseSpotifyMode(true);
+                        setSpotifyTab(tab.id);
+                      }}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#1DB954] text-[#111214] shadow-sm'
+                          : 'bg-[#F4F3EF] text-[#454542] hover:bg-[#E7E5DE]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-
-            <form onSubmit={handleLoadPastedSpotifyLink} className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={pasteLinkInput}
-                onChange={(e) => {
-                  setPasteLinkInput(e.target.value);
-                  if (pasteLinkError) setPasteLinkError(null);
-                }}
-                placeholder="https://open.spotify.com/track/..."
-                className="flex-1 min-w-0 rounded-xl border border-black/20 bg-white px-3.5 py-2.5 text-sm text-[#141413] placeholder:text-[#7A7A75] focus:outline-none focus:border-[#1DB954]"
-              />
-              <button
-                type="submit"
-                disabled={pasteLinkLoading}
-                className="rounded-xl bg-[#1DB954] hover:bg-[#19a64a] text-[#111214] px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                {pasteLinkLoading ? 'Уншиж байна...' : 'Оруулах'}
-              </button>
-            </form>
-
-            {pasteLinkError && (
-              <p className="text-xs font-semibold text-[#912822] bg-[#912822]/8 rounded-xl px-3 py-2">
-                {pasteLinkError}
-              </p>
-            )}
-
-            {pastedSpotifySong && pastedSpotifySong.spotifyTrackId && (
-              <div className="space-y-2.5 pt-1">
-                <iframe
-                  title={pastedSpotifySong.title}
-                  src={buildSpotifyEmbedUrl(pastedSpotifySong.spotifyTrackId)}
-                  width="100%"
-                  height="152"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy"
-                  className="rounded-xl w-full border-0 bg-[#121316]"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-[#141413] truncate">
-                      {pastedSpotifySong.title}
-                    </p>
-                    <a
-                      href={pastedSpotifySong.spotifyUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#525250] hover:text-[#1DB954] underline underline-offset-2"
-                    >
-                      <span>Spotify дээр нээх</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => assignSongToNextEmptySpot(pastedSpotifySong)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#912822] hover:bg-[#a9322b] text-white px-4 py-2 text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap shadow-sm"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Сонгох</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Dedicated MP3 Spinning Vinyl Disc Card with "Томруулах" enlarge button */}
           {(() => {
@@ -1795,7 +1723,7 @@ export function SongPickerWindow({
               </p>
             ) : (
               <p className="text-xs text-[#525250]">
-                Демо жагсаалт дуугүй туршилт. Жинхэнэ дууг MP3 оруулах, Spotify холбох эсвэл Spotify холбоос буулгаж сонсоно.
+                Демо жагсаалт дуугүй туршилт. Жинхэнэ дууг MP3 оруулах эсвэл Spotify account-аар холбогдож сонсоно.
               </p>
             )}
           </div>
@@ -1805,7 +1733,12 @@ export function SongPickerWindow({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (useSpotifyMode && spotifySession && spotifyTab !== 'search') {
+                  setSpotifyTab('search');
+                }
+              }}
               placeholder={
                 useSpotifyMode && spotifySession
                   ? 'Spotify дуу хайх...'
@@ -1968,7 +1901,7 @@ export function SongPickerWindow({
           <div className="rounded-2xl border border-black/10 bg-white overflow-hidden divide-y divide-black/8">
             {spotifyLoading && (
               <p className="p-6 text-center text-sm text-[#525250]">
-                Spotify-оос хайж байна...
+                Spotify-оос ачаалж байна...
               </p>
             )}
             {spotifyError && (
@@ -1977,11 +1910,21 @@ export function SongPickerWindow({
             {!spotifyLoading && filteredSongs.length === 0 && (
               <div className="p-7 text-center text-sm text-[#525250] space-y-3">
                 <p>
-                  {activeCategory === 'mp3'
-                    ? 'Одоогоор MP3 файл оруулаагүй байна.'
-                    : 'Тохирох дуу олдсонгүй.'}
+                  {useSpotifyMode && spotifySession
+                    ? spotifyTab === 'recent'
+                      ? 'Сүүлд сонссон дуу олдсонгүй.'
+                      : spotifyTab === 'saved'
+                        ? 'Хадгалсан дуу олдсонгүй.'
+                        : spotifyTab === 'playlists'
+                          ? 'Дээрх плейлистүүдээс сонгож дуугаа нээнэ үү.'
+                          : searchQuery.trim()
+                            ? 'Тохирох Spotify дуу олдсонгүй.'
+                            : 'Дээрх хайлтын мөрөнд дуу эсвэл уран бүтээлчийн нэр бичнэ үү.'
+                    : activeCategory === 'mp3'
+                      ? 'Одоогоор MP3 файл оруулаагүй байна.'
+                      : 'Тохирох дуу олдсонгүй.'}
                 </p>
-                {activeCategory === 'mp3' && (
+                {activeCategory === 'mp3' && !useSpotifyMode && (
                   <button
                     type="button"
                     onClick={() => mp3InputRef.current?.click()}
