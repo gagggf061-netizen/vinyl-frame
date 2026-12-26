@@ -351,13 +351,44 @@
   display: none;
 }
 
+@keyframes sw-slot-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.14);
+  }
+}
+
+@keyframes sw-slot-drop {
+  0% {
+    transform: scale(0.84);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.sw-slot-pulse {
+  animation: sw-slot-pulse 1.25s ease-in-out infinite;
+}
+
+.sw-slot-drop {
+  animation: sw-slot-drop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sw-cloud-a,
   .sw-cloud-b,
   .sw-cloud-c,
   .sw-disc-float,
   .sw-disc-spin,
-  .sw-fade-up {
+  .sw-fade-up,
+  .sw-slot-pulse,
+  .sw-slot-drop {
     animation: none !important;
   }
 }

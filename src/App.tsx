@@ -204,7 +204,7 @@ export default function App() {
   );
 
   const navigateTo = useCallback((view: AppView) => {
-    if (view === 'songs') {
+    if (view === 'songs' || view === 'order') {
       ambientVinylPlayer.pause();
       setIsSitePlaying(false);
     }
@@ -217,14 +217,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const handleToggleSiteAudio = useCallback(() => {
+  const handlePauseSiteAudio = useCallback(() => {
+    userPausedAmbientRef.current = true;
+    ambientVinylPlayer.pause();
+    setIsSitePlaying(false);
+  }, []);
+
+  const handleEnsureSiteAudio = useCallback(() => {
+    userPausedAmbientRef.current = false;
     if (ambientVinylPlayer.isPlaying()) {
-      userPausedAmbientRef.current = true;
-      ambientVinylPlayer.pause();
-      setIsSitePlaying(false);
+      setIsSitePlaying(true);
       return;
     }
-    userPausedAmbientRef.current = false;
     void ambientVinylPlayer.play().then((started) => {
       if (started) {
         ambientStartedOnceRef.current = true;
@@ -232,6 +236,14 @@ export default function App() {
       }
     });
   }, []);
+
+  const handleToggleSiteAudio = useCallback(() => {
+    if (ambientVinylPlayer.isPlaying()) {
+      handlePauseSiteAudio();
+      return;
+    }
+    handleEnsureSiteAudio();
+  }, [handlePauseSiteAudio, handleEnsureSiteAudio]);
 
   // Autoplay gentle ambient demo vinyl music on site enter; fall back to one-time first tap
   useEffect(() => {
@@ -458,6 +470,9 @@ export default function App() {
             <main className="flex-1 w-full">
               <HeroSection
                 isSitePlaying={isSitePlaying}
+                onToggleSiteAudio={handleToggleSiteAudio}
+                onEnsureSiteAudio={handleEnsureSiteAudio}
+                onPauseSiteAudio={handlePauseSiteAudio}
                 onScrollToProduct={scrollToProduct}
                 onOpenCustomizer={() => navigateTo('songs')}
               />
