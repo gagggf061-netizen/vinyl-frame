@@ -3,12 +3,14 @@ import { ArrowLeft, Check, ImagePlus, Play, Search, Trash2, Upload, X } from 'lu
 import { buildWaveform } from '../data/catalog';
 import {
   buildTrackEmbedUrl,
+  GENRE_ORDER,
   getCachedTrackArtwork,
   MONGOLIAN_TRACKS,
   useTrackArtworks,
 } from '../data/mongolianTracks';
 import type { DiscAssignments, FrameBackgroundState, FrameProduct, Song } from '../types';
 import { ambientVinylPlayer } from '../utils/ambientAudio';
+import { loadSpotifyIframeApi, SpotifyEmbedController } from '../utils/spotifyIframeApi';
 import { FrameBackgroundPicker } from './FrameBackgroundPicker';
 import { FrameInnerBackgroundLayer } from './FrameInnerBackgroundLayer';
 import { AssignedDiscArtwork, BlankVinylDisc, VinylDiscPreview } from './VinylDiscPreview';
@@ -19,68 +21,6 @@ const DRAG_THRESHOLD_PX = 6;
 const TOUCH_LONG_PRESS_MS = 220;
 
 type DropTarget = 'big' | number | null;
-
-interface SpotifyEmbedController {
-  loadUri: (uri: string) => void;
-  play: () => void;
-  pause: () => void;
-  addListener: (event: string, cb: (e: { data?: { isPaused?: boolean } }) => void) => void;
-  destroy?: () => void;
-}
-
-interface SpotifyIframeApi {
-  createController: (
-    element: HTMLElement,
-    options: { uri: string; width: string | number; height: number; theme?: string },
-    callback: (controller: SpotifyEmbedController) => void
-  ) => void;
-}
-
-declare global {
-  interface Window {
-    onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
-    __spotifyIframeApi?: SpotifyIframeApi;
-  }
-}
-
-let spotifyApiPromise: Promise<SpotifyIframeApi> | null = null;
-function loadSpotifyIframeApi(): Promise<SpotifyIframeApi> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('no-window'));
-  if (window.__spotifyIframeApi) return Promise.resolve(window.__spotifyIframeApi);
-  if (spotifyApiPromise) return spotifyApiPromise;
-
-  spotifyApiPromise = new Promise<SpotifyIframeApi>((resolve, reject) => {
-    const timeout = window.setTimeout(() => {
-      spotifyApiPromise = null;
-      reject(new Error('spotify-iframe-api-timeout'));
-    }, 4500);
-
-    const prevReady = window.onSpotifyIframeApiReady;
-    window.onSpotifyIframeApiReady = (api: SpotifyIframeApi) => {
-      window.clearTimeout(timeout);
-      window.__spotifyIframeApi = api;
-      if (typeof prevReady === 'function') prevReady(api);
-      resolve(api);
-    };
-
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://open.spotify.com/embed/iframe-api/v1"]'
-    );
-    if (!existingScript) {
-      const script = document.createElement('script');
-      script.src = 'https://open.spotify.com/embed/iframe-api/v1';
-      script.async = true;
-      script.onerror = () => {
-        window.clearTimeout(timeout);
-        spotifyApiPromise = null;
-        reject(new Error('spotify-iframe-api-load-error'));
-      };
-      document.head.appendChild(script);
-    }
-  });
-
-  return spotifyApiPromise;
-}
 
 interface SongPickerWindowProps {
   selectedFrame: FrameProduct;
@@ -109,14 +49,9 @@ interface ActiveDrag {
   sourceSlot: number | null;
 }
 
-interface ArtistGroup {
-  artist: string;
+interface GenreGroup {
+  genre: string;
   songs: Song[];
-}
-
-function getPrimaryArtist(artistField: string): string {
-  const first = artistField.split(',')[0]?.trim();
-  return first || artistField.trim() || 'Бусад';
 }
 
 function getTitleInitial(title: string): string {
@@ -975,19 +910,20 @@ export function SongPickerWindow({
     [uploadedSongs, normalizedQuery]
   );
 
-  // Group ALL 27 Mongolian songs EXACTLY ONCE under their primary artist
-  const artistGroups = useMemo<ArtistGroup[]>(() => {
+  // Group ALL 27 Mongolian songs EXACTLY ONCE by Mongolian genre category (each >= 3 songs)
+  const genreGroups = useMemo<GenreGroup[]>(() => {
     const map = new Map<string, Song[]>();
+    GENRE_ORDER.forEach((g) => map.set(g, []));
     MONGOLIAN_TRACKS.forEach((song) => {
       if (!matchesQuery(song)) return;
-      const artistKey = getPrimaryArtist(song.artist);
-      const list = map.get(artistKey);
+      const genreKey = song.genre.trim() || 'Бусад';
+      const list = map.get(genreKey);
       if (list) list.push(song);
-      else map.set(artistKey, [song]);
+      else map.set(genreKey, [song]);
     });
     return Array.from(map.entries())
-      .map(([artist, songs]) => ({ artist, songs }))
-      .sort((a, b) => b.songs.length - a.songs.length);
+      .filter(([, songs]) => songs.length > 0)
+      .map(([genre, songs]) => ({ genre, songs }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [normalizedQuery]);
 
@@ -1445,8 +1381,8 @@ export function SongPickerWindow({
           </section>
         )}
 
-        {/* 6) ALL 27 MONGOLIAN SONGS GROUPED BY ARTIST, SIDEWAYS-SCROLLING ROWS */}
-        {artistGroups.length === 0 && filteredMp3s.length === 0 ? (
+        {/* 6) ALL 27 MONGOLIAN SONGS GROUPED BY GENRE, SIDEWAYS-SCROLLING ROWS */}
+        {genreGroups.length === 0 && filteredMp3s.length === 0 ? (
           <div className="rounded-2xl border border-black/10 bg-white p-6 text-center space-y-1.5">
             <p className="text-sm font-bold text-[#141413]">“{searchQuery}” олдсонгүй</p>
             <button
@@ -1459,11 +1395,11 @@ export function SongPickerWindow({
           </div>
         ) : (
           <div className="space-y-6">
-            {artistGroups.map((group) => (
-              <section key={group.artist} className="space-y-2.5 min-w-0">
+            {genreGroups.map((group) => (
+              <section key={group.genre} className="space-y-2.5 min-w-0">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-sm sm:text-base font-bold text-[#141413] break-words">
-                    {group.artist}
+                    {group.genre}
                   </h2>
                   <span className="text-[11px] font-medium text-[#6B6B68] tabular-nums shrink-0 whitespace-nowrap">
                     {group.songs.length} дуу{group.songs.length > 1 ? ' · →' : ''}
@@ -1477,7 +1413,7 @@ export function SongPickerWindow({
                     return (
                       <article
                         key={song.id}
-                        className="snap-start shrink-0 w-[134px] sm:w-[148px] flex flex-col items-center gap-2 rounded-2xl border border-black/10 bg-white p-2.5 shadow-xs hover:border-black/25 transition-colors"
+                        className="snap-start shrink-0 w-[138px] sm:w-[152px] flex flex-col items-center gap-1.5 rounded-2xl border border-black/10 bg-white p-2.5 shadow-xs hover:border-black/25 transition-colors"
                       >
                         <button
                           type="button"
@@ -1501,11 +1437,15 @@ export function SongPickerWindow({
                           {song.title}
                         </p>
 
+                        <p className="w-full text-[11px] font-medium text-[#6B6B68] text-center truncate">
+                          {song.artist}
+                        </p>
+
                         <button
                           type="button"
                           onClick={() => startSongPlayback(song)}
                           aria-label={`${song.title} тоглуулах`}
-                          className={`mt-auto h-8 w-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                          className={`mt-1 h-8 w-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
                             isActive && isPlayingNow
                               ? 'bg-[#912822] text-white'
                               : 'bg-[#141413] hover:bg-[#912822] text-white'

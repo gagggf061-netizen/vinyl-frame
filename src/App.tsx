@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { FRAME_PRODUCTS } from './data/catalog';
 import { DEFAULT_FRAME_BACKGROUND, sanitizeFrameBackground } from './data/frameBackgrounds';
@@ -11,7 +11,6 @@ import { SongPickerWindow } from './components/SongPickerWindow';
 import { OrderWindow } from './components/OrderWindow';
 import { ProductDetailsSection } from './components/ProductDetailsSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
-import { FloatingAudioControl } from './components/FloatingAudioControl';
 
 const STORAGE_KEY_V3 = 'vinyl_frame_assignments_by_frame_v3';
 const LEGACY_ASSIGNMENTS_V2 = 'vinyl_frame_blue6_assignments_v2';
@@ -185,13 +184,6 @@ export default function App() {
   );
 
   const [isSitePlaying, setIsSitePlaying] = useState(false);
-  const userPausedAmbientRef = useRef(false);
-  const ambientStartedOnceRef = useRef(false);
-  const activeViewRef = useRef<AppView>(activeView);
-
-  useEffect(() => {
-    activeViewRef.current = activeView;
-  }, [activeView]);
 
   const selectedFrame = useMemo(
     () => FRAME_PRODUCTS.find((f) => f.id === selectedFrameId) || FRAME_PRODUCTS[0],
@@ -204,8 +196,8 @@ export default function App() {
   );
 
   const navigateTo = useCallback((view: AppView) => {
+    ambientVinylPlayer.pause();
     if (view === 'songs' || view === 'order') {
-      ambientVinylPlayer.pause();
       setIsSitePlaying(false);
     }
     setActiveView(view);
@@ -217,108 +209,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const handlePauseSiteAudio = useCallback(() => {
-    userPausedAmbientRef.current = true;
+  const handleHeroPlayingChange = useCallback((playing: boolean) => {
+    setIsSitePlaying(playing);
+  }, []);
+
+  useEffect(() => {
     ambientVinylPlayer.pause();
-    setIsSitePlaying(false);
-  }, []);
-
-  const handleEnsureSiteAudio = useCallback(() => {
-    userPausedAmbientRef.current = false;
-    if (ambientVinylPlayer.isPlaying()) {
-      setIsSitePlaying(true);
-      return;
-    }
-    void ambientVinylPlayer.play().then((started) => {
-      if (started) {
-        ambientStartedOnceRef.current = true;
-        setIsSitePlaying(true);
-      }
-    });
-  }, []);
-
-  const handleToggleSiteAudio = useCallback(() => {
-    if (ambientVinylPlayer.isPlaying()) {
-      handlePauseSiteAudio();
-      return;
-    }
-    handleEnsureSiteAudio();
-  }, [handlePauseSiteAudio, handleEnsureSiteAudio]);
-
-  // Autoplay gentle ambient demo vinyl music on site enter; fall back to one-time first tap
-  useEffect(() => {
-    let disposed = false;
-    let listenersAttached = false;
-
-    const detachGestureListeners = () => {
-      if (!listenersAttached) return;
-      listenersAttached = false;
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('touchstart', handleFirstGesture);
-      window.removeEventListener('click', handleFirstGesture);
-    };
-
-    const handleFirstGesture = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('[data-ambient-toggle]')) {
-        detachGestureListeners();
-        return;
-      }
-      if (
-        disposed ||
-        userPausedAmbientRef.current ||
-        ambientStartedOnceRef.current ||
-        activeViewRef.current !== 'main'
-      ) {
-        if (userPausedAmbientRef.current || ambientStartedOnceRef.current) {
-          detachGestureListeners();
-        }
-        return;
-      }
-      void ambientVinylPlayer.play().then((started) => {
-        if (disposed) return;
-        if (started) {
-          ambientStartedOnceRef.current = true;
-          setIsSitePlaying(true);
-          detachGestureListeners();
-        }
-      });
-    };
-
-    const attachGestureListeners = () => {
-      if (listenersAttached) return;
-      listenersAttached = true;
-      window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
-      window.addEventListener('touchstart', handleFirstGesture, { passive: true });
-      window.addEventListener('click', handleFirstGesture, { passive: true });
-    };
-
-    if (activeViewRef.current === 'main' && !userPausedAmbientRef.current) {
-      void ambientVinylPlayer
-        .play()
-        .then((started) => {
-          if (disposed) return;
-          if (started) {
-            ambientStartedOnceRef.current = true;
-            setIsSitePlaying(true);
-          } else {
-            attachGestureListeners();
-          }
-        })
-        .catch(() => {
-          if (!disposed) attachGestureListeners();
-        });
-    } else {
-      attachGestureListeners();
-    }
-
-    return () => {
-      disposed = true;
-      detachGestureListeners();
-    };
-  }, []);
-
-  useEffect(() => {
     return () => {
       ambientVinylPlayer.destroy();
     };
@@ -469,9 +365,7 @@ export default function App() {
           >
             <main className="flex-1 w-full">
               <HeroSection
-                isSitePlaying={isSitePlaying}
-                onToggleSiteAudio={handleToggleSiteAudio}
-                onEnsureSiteAudio={handleEnsureSiteAudio}
+                onHeroPlayingChange={handleHeroPlayingChange}
                 onScrollToProduct={scrollToProduct}
                 onOpenCustomizer={() => navigateTo('songs')}
               />
@@ -487,7 +381,6 @@ export default function App() {
                 assignments={currentAssignments}
                 uploadedCoverUrl={uploadedCoverUrl}
                 frameBackground={frameBackground}
-                onChangeFrameBackground={handleChangeFrameBackground}
                 onOpenSongsWindow={() => navigateTo('songs')}
                 onOpenOrderWindow={() => navigateTo('order')}
               />
@@ -526,9 +419,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {activeView !== 'songs' && (
-        <FloatingAudioControl isPlaying={isSitePlaying} onToggle={handleToggleSiteAudio} />
-      )}
     </MotionConfig>
   );
 }

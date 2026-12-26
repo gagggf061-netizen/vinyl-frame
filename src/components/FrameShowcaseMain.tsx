@@ -13,7 +13,6 @@ import {
   isBluetoothAvailable,
 } from '../data/frameVersions';
 import { DiscAssignments, FrameBackgroundState, FrameProduct } from '../types';
-import { FrameBackgroundPicker } from './FrameBackgroundPicker';
 import { FrameInnerBackgroundLayer } from './FrameInnerBackgroundLayer';
 import { AssignedDiscArtwork, BlankVinylDisc } from './VinylDiscPreview';
 
@@ -27,7 +26,6 @@ interface FrameShowcaseMainProps {
   assignments: DiscAssignments;
   uploadedCoverUrl: string | null;
   frameBackground: FrameBackgroundState;
-  onChangeFrameBackground: (next: FrameBackgroundState) => void;
   onOpenSongsWindow: () => void;
   onOpenOrderWindow: () => void;
   isSitePlaying?: boolean;
@@ -43,7 +41,6 @@ export function FrameShowcaseMain({
   assignments,
   uploadedCoverUrl,
   frameBackground,
-  onChangeFrameBackground,
   onOpenSongsWindow,
   onOpenOrderWindow,
   isSitePlaying = false,
@@ -119,7 +116,7 @@ export function FrameShowcaseMain({
           </div>
         </motion.div>
 
-        {/* 1) FRAME DIRECTLY FIRST */}
+        {/* (a) FRAME DIRECTLY FIRST */}
         <motion.button
           type="button"
           onClick={onOpenSongsWindow}
@@ -132,11 +129,11 @@ export function FrameShowcaseMain({
           aria-label="Жааз дээр дарж дуу сонгох цонх нээх"
           className="group relative block w-full text-left cursor-pointer focus:outline-none"
         >
-          {/* Ambient warm backlight pulse behind the frame */}
+          {/* Ambient warm backlight pulse behind the frame (honestly driven by playback) */}
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute -inset-3 sm:-inset-5 rounded-3xl transition-opacity duration-700 ${
-              isSitePlaying ? 'opacity-100 animate-backlight-pulse' : 'opacity-45'
+              isSitePlaying ? 'opacity-100 animate-backlight-pulse' : 'opacity-0'
             }`}
             style={{
               background:
@@ -155,7 +152,7 @@ export function FrameShowcaseMain({
               className="w-full h-full object-cover block pointer-events-none"
             />
 
-            {/* Custom inner backing behind all discs & clipped inside black border */}
+            {/* Reflect inner backing chosen inside the song window */}
             <FrameInnerBackgroundLayer frame={selectedFrame} background={frameBackground} />
 
             {/* Big disc visual overlay */}
@@ -200,14 +197,78 @@ export function FrameShowcaseMain({
           </div>
         </motion.button>
 
-        {/* 2) SINGLE CLEAN TOTAL PRICE DIRECTLY BELOW FRAME (no breakdown lines) */}
+        {/* (b) SINGLE CLEAN TOTAL PRICE (no breakdown lines) */}
         <div className="flex items-center justify-center sm:justify-start pt-1">
           <p className="text-[clamp(1.9rem,7vw,2.6rem)] font-bold text-[#912822] tabular-nums leading-none tracking-tight">
             {formatMntPrice(pricing.totalPrice)}
           </p>
         </div>
 
-        {/* 3) 'Авах' AND 'Дуу сонгох' SIDE BY SIDE */}
+        {/* (c) BOTH SELECTORS TOGETHER: disc count (6 / 9 / 12 / 16) AND material (vinyl / gradient) */}
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-xs sm:text-sm font-semibold text-[#525250]">Дискний тоо</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {FRAME_PRODUCTS.map((frame) => {
+                const active = frame.id === selectedFrame.id;
+                return (
+                  <button
+                    key={frame.id}
+                    type="button"
+                    onClick={() => handleChooseFrameType(frame)}
+                    aria-pressed={active}
+                    className={`min-w-[60px] px-4 py-2.5 rounded-full text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                      active
+                        ? 'bg-[#141413] text-white border-[#141413]'
+                        : 'bg-white text-[#141413] border-black/18 hover:border-[#912822] hover:text-[#912822]'
+                    }`}
+                  >
+                    {frame.discCount}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs sm:text-sm font-semibold text-[#525250]">Өнгө / материал</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {FRAME_MATERIALS.map((mat) => {
+                const active = selectedMaterial === mat.id;
+                return (
+                  <button
+                    key={mat.id}
+                    type="button"
+                    onClick={() => onSelectMaterial(mat.id)}
+                    aria-pressed={active}
+                    className={`w-full rounded-2xl border px-4 py-3 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                      active
+                        ? 'bg-white border-[#141413] ring-1 ring-[#141413] shadow-sm'
+                        : 'bg-white/75 border-black/14 hover:bg-white hover:border-black/30'
+                    }`}
+                  >
+                    <span className="text-sm font-bold text-[#141413] leading-snug">
+                      {mat.label}
+                    </span>
+                    <span
+                      className={`text-xs font-bold tabular-nums px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap ${
+                        mat.addonPrice > 0
+                          ? active
+                            ? 'bg-[#912822] text-white'
+                            : 'bg-[#912822]/10 text-[#912822]'
+                          : 'bg-[#F0EFEA] text-[#525250]'
+                      }`}
+                    >
+                      {mat.addonLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* (d) 'Авах' AND 'Дуу сонгох' SIDE BY SIDE */}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
@@ -228,7 +289,7 @@ export function FrameShowcaseMain({
           </button>
         </div>
 
-        {/* 4) THREE VERSIONS IN ONE ROW (3 columns even at 390px, wraps cleanly) */}
+        {/* (e) THREE VERSIONS IN ONE ROW (3 columns even on mobile, compact responsive cards) */}
         <div className="space-y-2.5">
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5" role="group" aria-label="Хувилбар сонгох">
             {FRAME_VERSIONS.map((ver) => {
@@ -241,7 +302,7 @@ export function FrameShowcaseMain({
                   type="button"
                   onClick={() => handleChooseVersion(ver.id)}
                   aria-pressed={active}
-                  className={`min-h-[54px] sm:min-h-[58px] rounded-2xl border px-2 py-2.5 sm:px-3.5 sm:py-3 text-center text-[11px] sm:text-sm font-bold leading-tight break-words transition-all cursor-pointer flex items-center justify-center ${
+                  className={`min-h-[54px] sm:min-h-[58px] rounded-2xl border px-1.5 py-2 sm:px-3.5 sm:py-3 text-center text-[11px] sm:text-sm font-bold leading-tight break-words transition-all cursor-pointer flex items-center justify-center min-w-0 ${
                     active
                       ? 'bg-[#141413] border-[#141413] text-white shadow-md ring-2 ring-[#912822]/30'
                       : unavailable
@@ -265,7 +326,7 @@ export function FrameShowcaseMain({
             </p>
           )}
 
-          {/* 5) VERSION INFO PANEL DIRECTLY BELOW THE ROW (default shown, crossfade on switch) */}
+          {/* Version info panel below the row */}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={`info-${activeVersion.id}`}
@@ -312,78 +373,6 @@ export function FrameShowcaseMain({
               )}
             </motion.div>
           </AnimatePresence>
-        </div>
-
-        {/* REMAINING CONFIGURATOR CONTROLS (placed below version info panel) */}
-        <div className="space-y-5 pt-2 border-t border-black/10">
-          {/* Disc count choices (6 / 9 / 12 / 16) */}
-          <div className="space-y-2">
-            <p className="text-xs sm:text-sm font-semibold text-[#525250]">Дискний тоо</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {FRAME_PRODUCTS.map((frame) => {
-                const active = frame.id === selectedFrame.id;
-                return (
-                  <button
-                    key={frame.id}
-                    type="button"
-                    onClick={() => handleChooseFrameType(frame)}
-                    aria-pressed={active}
-                    className={`min-w-[60px] px-4 py-2.5 rounded-full text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                      active
-                        ? 'bg-[#141413] text-white border-[#141413]'
-                        : 'bg-white text-[#141413] border-black/18 hover:border-[#912822] hover:text-[#912822]'
-                    }`}
-                  >
-                    {frame.discCount}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Material / Colour choice (Винил +0₮ / Градиент акрил +11,000₮ badge kept) */}
-          <div className="space-y-2">
-            <p className="text-xs sm:text-sm font-semibold text-[#525250]">Өнгө / материал</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {FRAME_MATERIALS.map((mat) => {
-                const active = selectedMaterial === mat.id;
-                return (
-                  <button
-                    key={mat.id}
-                    type="button"
-                    onClick={() => onSelectMaterial(mat.id)}
-                    aria-pressed={active}
-                    className={`w-full rounded-2xl border px-4 py-3 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                      active
-                        ? 'bg-white border-[#141413] ring-1 ring-[#141413] shadow-sm'
-                        : 'bg-white/75 border-black/14 hover:bg-white hover:border-black/30'
-                    }`}
-                  >
-                    <span className="text-sm font-bold text-[#141413] leading-snug">
-                      {mat.label}
-                    </span>
-                    <span
-                      className={`text-xs font-bold tabular-nums px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap ${
-                        mat.addonPrice > 0
-                          ? active
-                            ? 'bg-[#912822] text-white'
-                            : 'bg-[#912822]/10 text-[#912822]'
-                          : 'bg-[#F0EFEA] text-[#525250]'
-                      }`}
-                    >
-                      {mat.addonLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Inner white backing background switcher */}
-          <FrameBackgroundPicker
-            value={frameBackground}
-            onChange={onChangeFrameBackground}
-          />
         </div>
       </div>
     </section>

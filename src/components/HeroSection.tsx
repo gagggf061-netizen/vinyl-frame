@@ -1,15 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Menu, Pause, Play, X } from 'lucide-react';
-import { formatDuration } from '../data/catalog';
-import { MONGOLIAN_TRACKS, useTrackArtworks } from '../data/mongolianTracks';
+import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
+import { buildTrackEmbedUrl, MONGOLIAN_TRACKS, useTrackArtworks } from '../data/mongolianTracks';
+import { loadSpotifyIframeApi, SpotifyEmbedController } from '../utils/spotifyIframeApi';
 
 interface HeroSectionProps {
   onScrollToProduct: () => void;
   onOpenCustomizer: () => void;
-  isSitePlaying: boolean;
-  onToggleSiteAudio: () => void;
-  onEnsureSiteAudio: () => void;
+  onHeroPlayingChange: (isPlaying: boolean) => void;
 }
 
 const SWIPE_THRESHOLD_PX = 48;
@@ -67,10 +65,9 @@ function useSampledBackdropColor(
           count++;
         }
         if (count > 0) {
-          const avgR = Math.round(r / count);
-          const avgG = Math.round(g / count);
-          const avgB = Math.round(b / count);
-          setSampled(`rgb(${avgR}, ${avgG}, ${avgB})`);
+          setSampled(
+            `rgb(${Math.round(r / count)}, ${Math.round(g / count)}, ${Math.round(b / count)})`
+          );
         }
       } catch {
         // Cross-origin canvas read blocked — keep fallbackHex
@@ -88,17 +85,29 @@ function useSampledBackdropColor(
 export function HeroSection({
   onScrollToProduct,
   onOpenCustomizer,
-  isSitePlaying,
-  onToggleSiteAudio,
-  onEnsureSiteAudio,
+  onHeroPlayingChange,
 }: HeroSectionProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [hasInteracted, setHasInteracted] = useState(false);
-  const [progressSec, setProgressSec] = useState(0);
+  const [isActuallyPlaying, setIsActuallyPlaying] = useState(false);
+  const [embedMode, setEmbedMode] = useState<'controller' | 'iframe'>('controller');
+  const [iframeAttemptKey, setIframeAttemptKey] = useState(0);
   const [failedArtUrls, setFailedArtUrls] = useState<Record<string, boolean>>({});
   const [dragOffsetX, setDragOffsetX] = useState(0);
+
+  const heroEmbedHostRef = useRef<HTMLDivElement | null>(null);
+  const heroControllerRef = useRef<SpotifyEmbedController | null>(null);
+  const mountedUriRef = useRef<string | null>(null);
+  const pendingUriRef = useRef<string | null>(
+    MONGOLIAN_TRACKS[0]?.spotifyTrackId
+      ? `spotify:track:${MONGOLIAN_TRACKS[0].spotifyTrackId}`
+      : null
+  );
+  const wantsPlayRef = useRef(true);
+  const hasInteractedRef = useRef(false);
+  const isActuallyPlayingRef = useRef(false);
+  const embedModeRef = useRef<'controller' | 'iframe'>('controller');
 
   const swipeStartRef = useRef<{
     pointerId: number;
@@ -106,7 +115,6 @@ export function HeroSection({
     y: number;
     locked: 'none' | 'horizontal' | 'vertical';
   } | null>(null);
-  const suppressTapRef = useRef(false);
 
   const artworkMap = useTrackArtworks(MONGOLIAN_TRACKS);
   const activeSong = MONGOLIAN_TRACKS[activeIndex] || MONGOLIAN_TRACKS[0];
@@ -116,53 +124,239 @@ export function HeroSection({
   const showArtImage = Boolean(activeArtUrl && !failedArtUrls[activeArtUrl]);
   const backdropTint = useSampledBackdropColor(activeArtUrl, activeSong.sleeveBg);
 
-  const isPlayingVisual = isSitePlaying;
-
-  // Reset visual progress when switching tracks
   useEffect(() => {
-    setProgressSec(0);
-  }, [activeSong.id]);
+    embedModeRef.current = embedMode;
+  }, [embedMode]);
 
-  // Smooth visual progress bar while playing ambient track
   useEffect(() => {
-    if (!isSitePlaying) return;
-    const id = window.setInterval(() => {
-      setProgressSec((prev) => (prev + 0.5 >= activeSong.durationSec ? 0 : prev + 0.5));
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [isSitePlaying, activeSong.durationSec]);
+    isActuallyPlayingRef.current = isActuallyPlaying;
+    onHeroPlayingChange(isActuallyPlaying);
+  }, [isActuallyPlaying, onHeroPlayingChange]);
+
+  const destroyHeroController = useCallback(() => {
+    try {
+      heroControllerRef.current?.destroy?.();
+    } catch {
+      // Ignore
+    }
+    heroControllerRef.current = null;
+    mountedUriRef.current = null;
+    if (heroEmbedHostRef.current) {
+      heroEmbedHostRef.current.innerHTML = '';
+    }
+  }, []);
+
+  const attemptControllerPlay = useCallback((uri?: string) => {
+    const controller = heroControllerRef.current;
+    const hostEl = heroEmbedHostRef.current;
+    if (!controller || !hostEl || !hostEl.querySelector('iframe')) return false;
+    try {
+      if (uri && mountedUriRef.current !== uri) {
+        mountedUriRef.current = uri;
+        controller.loadUri(uri);
+      }
+      controller.play();
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // Pre-load the official Spotify iFrame API controller immediately and attempt autoplay
+  useEffect(() => {
+    if (embedMode !== 'controller') return;
+    const hostEl = heroEmbedHostRef.current;
+    if (!hostEl) return;
+
+    const initialUri = pendingUriRef.current;
+    if (!initialUri) {
+      setEmbedMode('iframe');
+      return;
+    }
+
+    let cancelled = false;
+    let settled = false;
+
+    const switchToIframeFallback = () => {
+      if (cancelled || settled) return;
+      destroyHeroController();
+      setIsActuallyPlaying(false);
+      setEmbedMode('iframe');
+    };
+
+    const fallbackTimer = window.setTimeout(switchToIframeFallback, 4500);
+
+    loadSpotifyIframeApi(4500)
+      .then((api) => {
+        if (cancelled) return;
+        const liveHost = heroEmbedHostRef.current;
+        if (!liveHost) return;
+
+        destroyHeroController();
+        const inner = document.createElement('div');
+        inner.className = 'w-full h-[152px]';
+        liveHost.appendChild(inner);
+
+        const targetUri = pendingUriRef.current || initialUri;
+        try {
+          api.createController(
+            inner,
+            {
+              uri: targetUri,
+              width: '100%',
+              height: 152,
+            },
+            (controller) => {
+              window.clearTimeout(fallbackTimer);
+              if (cancelled) {
+                try {
+                  controller.destroy?.();
+                } catch {
+                  // Ignore
+                }
+                inner.remove();
+                return;
+              }
+              settled = true;
+              heroControllerRef.current = controller;
+              mountedUriRef.current = targetUri;
+
+              const createdIframe = liveHost.querySelector('iframe');
+              if (createdIframe) {
+                createdIframe.classList.add('block', 'w-full', 'h-[152px]', 'border-0', 'rounded-2xl');
+                createdIframe.setAttribute(
+                  'allow',
+                  'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
+                );
+              }
+
+              // Honest playing state: ONLY Spotify playback_update sets isActuallyPlaying
+              controller.addListener('playback_update', (event) => {
+                if (cancelled) return;
+                if (typeof event?.data?.isPaused === 'boolean') {
+                  setIsActuallyPlaying(!event.data.isPaused);
+                }
+              });
+
+              controller.addListener('ready', () => {
+                if (cancelled || !wantsPlayRef.current) return;
+                try {
+                  const desired = pendingUriRef.current;
+                  if (desired && desired !== mountedUriRef.current) {
+                    mountedUriRef.current = desired;
+                    controller.loadUri(desired);
+                  }
+                  controller.play();
+                } catch {
+                  // Blocked until user gesture; global one-time listeners handle retry
+                }
+              });
+
+              // Attempt immediate autoplay on load (honest state stays false if browser blocks it)
+              if (wantsPlayRef.current) {
+                try {
+                  const desired = pendingUriRef.current;
+                  if (desired && desired !== targetUri) {
+                    mountedUriRef.current = desired;
+                    controller.loadUri(desired);
+                  }
+                  controller.play();
+                } catch {
+                  // Blocked until user gesture
+                }
+              }
+            }
+          );
+        } catch {
+          window.clearTimeout(fallbackTimer);
+          switchToIframeFallback();
+        }
+      })
+      .catch(() => {
+        window.clearTimeout(fallbackTimer);
+        switchToIframeFallback();
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [embedMode, destroyHeroController]);
+
+  // Clean up controller on unmount
+  useEffect(() => {
+    return () => {
+      onHeroPlayingChange(false);
+      destroyHeroController();
+    };
+  }, [destroyHeroController, onHeroPlayingChange]);
+
+  // One-time global first-interaction listeners (pointerdown / touchstart / keydown / click)
+  // If browser blocked autoplay on load, the very first interaction anywhere starts the hero song.
+  useEffect(() => {
+    let detached = false;
+    const events: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'touchstart',
+      'keydown',
+      'click',
+    ];
+
+    const detach = () => {
+      if (detached) return;
+      detached = true;
+      events.forEach((evt) => window.removeEventListener(evt, handleFirstInteraction, true));
+    };
+
+    const handleFirstInteraction = (e: Event) => {
+      // If user interacted directly inside the Spotify iframe, don't interrupt it
+      const target = e.target;
+      if (target instanceof Element && target.closest('iframe')) {
+        hasInteractedRef.current = true;
+        detach();
+        return;
+      }
+
+      hasInteractedRef.current = true;
+      wantsPlayRef.current = true;
+      detach();
+
+      if (isActuallyPlayingRef.current) return;
+
+      if (embedModeRef.current === 'controller') {
+        attemptControllerPlay(pendingUriRef.current || undefined);
+      } else {
+        setIframeAttemptKey((k) => k + 1);
+      }
+    };
+
+    events.forEach((evt) =>
+      window.addEventListener(evt, handleFirstInteraction, { capture: true, passive: true })
+    );
+
+    return detach;
+  }, [attemptControllerPlay]);
 
   const goToIndex = (nextIdx: number, dir: 1 | -1) => {
     const wrapped = (nextIdx + MONGOLIAN_TRACKS.length) % MONGOLIAN_TRACKS.length;
+    const nextSong = MONGOLIAN_TRACKS[wrapped];
+    const nextUri = nextSong?.spotifyTrackId ? `spotify:track:${nextSong.spotifyTrackId}` : null;
+
+    hasInteractedRef.current = true;
+    wantsPlayRef.current = true;
     setDirection(dir);
     setActiveIndex(wrapped);
-    if (hasInteracted) {
-      onEnsureSiteAudio();
+    // Honest state: reset playing visual until Spotify confirms playback started for the new track
+    setIsActuallyPlaying(false);
+
+    if (nextUri) {
+      pendingUriRef.current = nextUri;
+      if (embedMode === 'controller') {
+        attemptControllerPlay(nextUri);
+      } else {
+        setIframeAttemptKey((k) => k + 1);
+      }
     }
-  };
-
-  const handlePrev = () => {
-    setHasInteracted(true);
-    goToIndex(activeIndex - 1, -1);
-  };
-
-  const handleNext = () => {
-    setHasInteracted(true);
-    goToIndex(activeIndex + 1, 1);
-  };
-
-  const handleHeroSurfaceClick = (e: React.MouseEvent) => {
-    if (suppressTapRef.current) return;
-    if ((e.target as Element | null)?.closest('button, a, iframe, input')) return;
-    setHasInteracted(true);
-    if (!isSitePlaying) {
-      onEnsureSiteAudio();
-    }
-  };
-
-  const handleTogglePlayButton = () => {
-    setHasInteracted(true);
-    onToggleSiteAudio();
   };
 
   // Horizontal swipe gesture (preserves vertical page scroll via touch-pan-y)
@@ -207,18 +401,10 @@ export function HeroSection({
     setDragOffsetX(0);
 
     if (wasHorizontal && Math.abs(dx) >= SWIPE_THRESHOLD_PX) {
-      suppressTapRef.current = true;
-      window.setTimeout(() => {
-        suppressTapRef.current = false;
-      }, 280);
-      setHasInteracted(true);
       if (dx < 0) goToIndex(activeIndex + 1, 1);
       else goToIndex(activeIndex - 1, -1);
     }
   };
-
-  const progressRatio =
-    activeSong.durationSec > 0 ? Math.min(1, progressSec / activeSong.durationSec) : 0;
 
   // Compact sliding window of 7 dot indicators centered on activeIndex
   const totalTracks = MONGOLIAN_TRACKS.length;
@@ -235,7 +421,6 @@ export function HeroSection({
 
   return (
     <section
-      onClick={handleHeroSurfaceClick}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finishSwipe}
@@ -243,7 +428,10 @@ export function HeroSection({
       className="relative min-h-[100svh] w-full flex flex-col justify-between overflow-x-clip overflow-y-clip touch-pan-y select-none text-[#F8F6F2]"
     >
       {/* Dynamic Whole-Hero Background: blurred artwork + derived color crossfade */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#141413]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#141413]"
+      >
         <AnimatePresence mode="sync" initial={false}>
           <motion.div
             key={`hero-bg-${activeSong.id}`}
@@ -368,10 +556,9 @@ export function HeroSection({
       </AnimatePresence>
 
       {/* Center Swipeable Mongolian Song Stage */}
-      <div className="relative z-10 w-full max-w-[1060px] mx-auto px-4 sm:px-8 pt-2 pb-8 sm:pb-12 flex flex-col items-center flex-1 justify-center gap-5 sm:gap-6">
-        {/* Eyebrow + VINYL FRAME title */}
+      <div className="relative z-10 w-full max-w-[1060px] mx-auto px-4 sm:px-8 pt-2 pb-8 sm:pb-12 flex flex-col items-center flex-1 justify-center gap-4 sm:gap-5">
         <div className="text-center space-y-1">
-          <p className="font-display font-bold uppercase tracking-[0.06em] text-white/95 drop-shadow-md text-[clamp(2.2rem,10.5vw,4.5rem)] leading-[0.92]">
+          <p className="font-display font-bold uppercase tracking-[0.06em] text-white/95 drop-shadow-md text-[clamp(2.2rem,10.5vw,4.4rem)] leading-[0.92]">
             VINYL FRAME
           </p>
           <p className="text-xs sm:text-sm font-medium text-white/82 drop-shadow-sm max-w-[340px] mx-auto">
@@ -379,23 +566,23 @@ export function HeroSection({
           </p>
         </div>
 
-        {/* Disc Stage with Prev / Next Arrows */}
-        <div className="relative w-full max-w-[460px] flex items-center justify-center gap-2 sm:gap-4">
+        {/* Disc Stage with Slide Arrows */}
+        <div className="relative w-full max-w-[440px] flex items-center justify-center gap-2 sm:gap-4">
           <button
             type="button"
-            onClick={handlePrev}
+            onClick={() => goToIndex(activeIndex - 1, -1)}
             aria-label="Өмнөх дуу"
             className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-black/32 hover:bg-black/52 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shrink-0 active:scale-90 transition-all cursor-pointer shadow-lg"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
 
-          {/* Animated Swipeable Spinning Vinyl Disc */}
+          {/* Vinyl Disc: spins & glows ONLY when Spotify playback has genuinely started */}
           <div className="relative flex-1 flex items-center justify-center min-w-0">
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute w-[224px] h-[224px] sm:w-[274px] sm:h-[274px] rounded-full transition-opacity duration-700 ${
-                isPlayingVisual ? 'opacity-95 animate-backlight-pulse' : 'opacity-40'
+              className={`pointer-events-none absolute w-[206px] h-[206px] sm:w-[254px] sm:h-[254px] rounded-full transition-opacity duration-500 ${
+                isActuallyPlaying ? 'opacity-95 animate-backlight-pulse' : 'opacity-0'
               }`}
               style={{
                 background: `radial-gradient(circle at 50% 50%, ${activeSong.sleeveAccent}AA 0%, transparent 70%)`,
@@ -406,17 +593,26 @@ export function HeroSection({
               <motion.div
                 key={activeSong.id}
                 custom={direction}
-                initial={{ opacity: 0, x: direction > 0 ? 54 : -54, scale: 0.9, rotate: direction > 0 ? 12 : -12 }}
+                initial={{
+                  opacity: 0,
+                  x: direction > 0 ? 54 : -54,
+                  scale: 0.9,
+                  rotate: direction > 0 ? 12 : -12,
+                }}
                 animate={{ opacity: 1, x: dragOffsetX, scale: 1, rotate: 0 }}
-                exit={{ opacity: 0, x: direction > 0 ? -54 : 54, scale: 0.9, rotate: direction > 0 ? -12 : 12 }}
+                exit={{
+                  opacity: 0,
+                  x: direction > 0 ? -54 : 54,
+                  scale: 0.9,
+                  rotate: direction > 0 ? -12 : 12,
+                }}
                 transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                className="relative w-[206px] h-[206px] sm:w-[258px] sm:h-[258px] rounded-full p-2 shadow-[0_24px_56px_rgba(0,0,0,0.48)] flex items-center justify-center"
+                className="relative w-[186px] h-[186px] sm:w-[232px] sm:h-[232px] rounded-full p-2 shadow-[0_24px_56px_rgba(0,0,0,0.48)] flex items-center justify-center"
                 style={{
                   background:
                     'repeating-radial-gradient(circle at center, #0F1115 0px, #0F1115 2px, #252830 3px, #12141A 4.5px)',
                 }}
               >
-                {/* Vinyl sheen */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 rounded-full"
@@ -426,10 +622,9 @@ export function HeroSection({
                   }}
                 />
 
-                {/* Spinning Artwork Label */}
                 <div
                   className={`relative z-10 w-[82%] h-[82%] rounded-full overflow-hidden border-2 border-white/40 flex items-center justify-center will-change-transform ${
-                    isPlayingVisual ? 'animate-vinyl-active' : 'animate-vinyl-slow'
+                    isActuallyPlaying ? 'animate-vinyl-active' : ''
                   }`}
                   style={
                     showArtImage
@@ -456,7 +651,6 @@ export function HeroSection({
                   )}
                 </div>
 
-                {/* Center Spindle Hole */}
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute z-20 w-[13%] h-[13%] rounded-full bg-[#F2EFE9] border-2 border-black/40 shadow-inner flex items-center justify-center"
@@ -469,7 +663,7 @@ export function HeroSection({
 
           <button
             type="button"
-            onClick={handleNext}
+            onClick={() => goToIndex(activeIndex + 1, 1)}
             aria-label="Дараагийн дуу"
             className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-black/32 hover:bg-black/52 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shrink-0 active:scale-90 transition-all cursor-pointer shadow-lg"
           >
@@ -477,9 +671,9 @@ export function HeroSection({
           </button>
         </div>
 
-        {/* Track Title, Artist & Compact Glass Controls */}
-        <div className="w-full max-w-[420px] rounded-3xl border border-white/22 bg-black/34 backdrop-blur-xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-[0_18px_40px_rgba(0,0,0,0.3)] space-y-3">
-          <div className="flex items-center justify-between gap-3 min-w-0">
+        {/* Official Spotify Embed Direct Play Card (zero custom prev/stop/next controls) */}
+        <div className="w-full max-w-[440px] rounded-3xl border border-white/22 bg-black/34 backdrop-blur-xl p-3 sm:p-4 shadow-[0_18px_40px_rgba(0,0,0,0.3)] space-y-2.5">
+          <div className="flex items-center justify-between gap-3 px-1 min-w-0">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`meta-${activeSong.id}`}
@@ -489,10 +683,10 @@ export function HeroSection({
                 transition={{ duration: 0.22 }}
                 className="min-w-0 flex-1"
               >
-                <p className="text-base sm:text-lg font-extrabold text-white leading-tight truncate">
+                <p className="text-sm sm:text-base font-extrabold text-white leading-tight truncate">
                   {activeSong.title}
                 </p>
-                <p className="text-xs sm:text-sm font-medium text-white/75 truncate mt-0.5">
+                <p className="text-xs font-medium text-white/75 truncate mt-0.5">
                   {activeSong.artist}
                 </p>
               </motion.div>
@@ -503,46 +697,35 @@ export function HeroSection({
             </span>
           </div>
 
-          {/* Progress Bar */}
-          <div className="space-y-1">
-            <div className="w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-white transition-all duration-300"
-                style={{ width: `${progressRatio * 100}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[10px] font-semibold text-white/70 tabular-nums">
-              <span>{formatDuration(progressSec)}</span>
-              <span>{isPlayingVisual ? 'Тоглож байна' : '▶ Тоглуулахын тулд дарна уу'}</span>
-              <span>{formatDuration(activeSong.durationSec)}</span>
-            </div>
-          </div>
-
-          {/* Play/Pause Button */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-ambient-toggle="true"
-              onClick={handleTogglePlayButton}
-              className="flex-1 h-10 rounded-full bg-white hover:bg-[#F2EFE9] active:scale-[0.98] text-[#141413] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap px-3"
-            >
-              {isPlayingVisual ? (
-                <>
-                  <Pause className="h-4 w-4 fill-current shrink-0" />
-                  <span>Зогсоох</span>
-                </>
+          {/* Official Spotify Embed (width 100%, height 152px, autoplay attempt) */}
+          {activeSong.spotifyTrackId && (
+            <div className="w-full h-[152px] min-h-[152px] overflow-hidden rounded-2xl bg-[#121212]">
+              {embedMode === 'controller' ? (
+                <div ref={heroEmbedHostRef} className="w-full h-[152px]" />
               ) : (
-                <>
-                  <Play className="h-4 w-4 fill-current shrink-0 ml-0.5" />
-                  <span>Тоглуулах</span>
-                </>
+                <iframe
+                  key={`${activeSong.spotifyTrackId}-${iframeAttemptKey}`}
+                  title={activeSong.title}
+                  src={`${buildTrackEmbedUrl(activeSong.spotifyTrackId)}&autoplay=1`}
+                  width="100%"
+                  height="152"
+                  loading="eager"
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  className="block w-full h-[152px] border-0 rounded-2xl"
+                />
               )}
-            </button>
-          </div>
+            </div>
+          )}
+
+          <p className="text-center text-[11px] font-medium text-white/75 px-1">
+            {isActuallyPlaying
+              ? 'Тоглож байна'
+              : 'Дэлгэц дээр нэг удаа товшоод дууг эхлүүлээрэй'}
+          </p>
         </div>
 
         {/* Dots Indicator + Primary Scroll CTA */}
-        <div className="flex flex-col items-center gap-3.5">
+        <div className="flex flex-col items-center gap-3">
           <div className="flex items-center gap-1.5" role="tablist" aria-label="Дууны жагсаалт">
             {visibleDotIndices.map((idx) => {
               const active = idx === activeIndex;
@@ -553,10 +736,7 @@ export function HeroSection({
                   role="tab"
                   aria-selected={active}
                   aria-label={`${idx + 1}-р дуу: ${MONGOLIAN_TRACKS[idx].title}`}
-                  onClick={() => {
-                    setHasInteracted(true);
-                    goToIndex(idx, idx > activeIndex ? 1 : -1);
-                  }}
+                  onClick={() => goToIndex(idx, idx > activeIndex ? 1 : -1)}
                   className={`h-1.5 rounded-full transition-all cursor-pointer ${
                     active ? 'w-6 bg-white' : 'w-1.5 bg-white/45 hover:bg-white/75'
                   }`}
