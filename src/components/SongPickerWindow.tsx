@@ -1,16 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ImagePlus, Play, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Check, ImagePlus, Play, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { useGlobalPlayer } from '../context/GlobalPlayerContext';
 import { buildWaveform } from '../data/catalog';
-import {
-  buildTrackEmbedUrl,
-  GENRE_ORDER,
-  getCachedTrackArtwork,
-  MONGOLIAN_TRACKS,
-  useTrackArtworks,
-} from '../data/mongolianTracks';
+import { GENRE_ORDER, MONGOLIAN_TRACKS } from '../data/mongolianTracks';
 import type { DiscAssignments, FrameBackgroundState, FrameProduct, Song } from '../types';
-import { ambientVinylPlayer } from '../utils/ambientAudio';
-import { loadSpotifyIframeApi, SpotifyEmbedController } from '../utils/spotifyIframeApi';
 import { FrameBackgroundPicker } from './FrameBackgroundPicker';
 import { FrameInnerBackgroundLayer } from './FrameInnerBackgroundLayer';
 import { AssignedDiscArtwork, BlankVinylDisc, VinylDiscPreview } from './VinylDiscPreview';
@@ -182,7 +175,7 @@ function RoundSongDisc({
         />
       </div>
 
-      {/* Selected indicator: clean check badge directly on the disc (no text button) */}
+      {/* Selected indicator badge directly on the disc */}
       {selected && (
         <span
           aria-hidden="true"
@@ -204,14 +197,16 @@ export function SongPickerWindow({
   onChangeFrameBackground,
   onBack,
 }: SongPickerWindowProps) {
+  const {
+    currentSong: playingSong,
+    isPlaying: isPlayingNow,
+    playSong,
+    resolveArtwork: resolveSharedArtwork,
+  } = useGlobalPlayer();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [uploadedSongs, setUploadedSongs] = useState<Song[]>(() => loadSavedMp3s());
-  const [playingSong, setPlayingSong] = useState<Song | null>(null);
-  const [isPlayingNow, setIsPlayingNow] = useState(false);
-  const [embedMode, setEmbedMode] = useState<'iframe' | 'controller'>('controller');
-  const [userTappedPlay, setUserTappedPlay] = useState(false);
-  const [playAttemptKey, setPlayAttemptKey] = useState(0);
-  const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
+  const [placingSong, setPlacingSong] = useState<Song | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editingVinylSong, setEditingVinylSong] = useState<Song | null>(null);
 
@@ -220,16 +215,8 @@ export function SongPickerWindow({
   const [hoverTarget, setHoverTarget] = useState<DropTarget>(null);
   const [snappingSlot, setSnappingSlot] = useState<number | null>(null);
 
-  const embedSectionRef = useRef<HTMLElement | null>(null);
-  const mp3SectionRef = useRef<HTMLElement | null>(null);
-  const embedHostRef = useRef<HTMLDivElement | null>(null);
-  const embedControllerRef = useRef<SpotifyEmbedController | null>(null);
-  const embedInnerElRef = useRef<HTMLDivElement | null>(null);
-  const mountedUriRef = useRef<string | null>(null);
-  const pendingTrackUriRef = useRef<string | null>(null);
-  const hasUserRequestedPlayRef = useRef(false);
-  const scrollTimerRef = useRef<number | null>(null);
   const mp3InputRef = useRef<HTMLInputElement | null>(null);
+  const frameSectionRef = useRef<HTMLElement | null>(null);
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
   const bigDiscElRef = useRef<HTMLDivElement | null>(null);
   const slotElsRef = useRef<Array<HTMLDivElement | null>>([]);
@@ -251,19 +238,10 @@ export function SongPickerWindow({
   const showNoticeRef = useRef<(msg: string) => void>(() => {});
   const startPlaybackRef = useRef<(song: Song) => void>(() => {});
 
-  const artworkMap = useTrackArtworks(MONGOLIAN_TRACKS);
-
   const resolveArtwork = (song: Song): string | undefined => {
     if (song.customLabelUrl) return song.customLabelUrl;
     if (song.source === 'mp3') return song.artworkUrl || uploadedCoverUrl || undefined;
-    if (song.spotifyTrackId) {
-      return (
-        artworkMap[song.spotifyTrackId] ||
-        getCachedTrackArtwork(song.spotifyTrackId) ||
-        song.artworkUrl
-      );
-    }
-    return song.artworkUrl;
+    return resolveSharedArtwork(song);
   };
 
   assignmentsRef.current = assignments;
@@ -284,55 +262,35 @@ export function SongPickerWindow({
     snapTimerRef.current = window.setTimeout(() => setSnappingSlot(null), 460);
   };
 
-  const destroySpotifyController = () => {
-    try {
-      embedControllerRef.current?.destroy?.();
-    } catch {
-      // Ignore
+  const startSongPlayback = (song: Song) => {
+    if (song.source === 'mp3' && !song.audioUrl) {
+      showNotice('Энэ MP3 файлыг дахин оруулан тоглуулна уу');
+      return;
     }
-    embedControllerRef.current = null;
-    mountedUriRef.current = null;
-    if (embedInnerElRef.current) {
-      embedInnerElRef.current.remove();
-      embedInnerElRef.current = null;
-    }
-    if (embedHostRef.current) {
-      embedHostRef.current.innerHTML = '';
-    }
+    playSong(song);
   };
+  startPlaybackRef.current = startSongPlayback;
 
-  const scrollPlayerIntoView = (target: 'spotify' | 'mp3') => {
-    if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
-    window.requestAnimationFrame(() => {
-      scrollTimerRef.current = window.setTimeout(() => {
-        const el = target === 'mp3' ? mp3SectionRef.current : embedSectionRef.current;
-        el?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-        });
-      }, 60);
-    });
-  };
-
-  // Stop any hero ambient audio on mount and clean up timers/controller on unmount
+  // Clean up timers on unmount
   useEffect(() => {
-    ambientVinylPlayer.pause();
     return () => {
-      ambientVinylPlayer.pause();
       if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
       if (snapTimerRef.current) window.clearTimeout(snapTimerRef.current);
       if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
-      if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
-      destroySpotifyController();
     };
   }, []);
 
-  // Reset selected target slot if frame count shrinks
+  // Cancel placement mode on Escape key
   useEffect(() => {
-    if (selectedSlot !== null && selectedSlot >= selectedFrame.discCount) {
-      setSelectedSlot(null);
-    }
-  }, [selectedFrame.discCount, selectedSlot]);
+    if (!placingSong) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPlacingSong(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [placingSong]);
 
   // Persist uploaded MP3 metadata (strip blob URLs)
   useEffect(() => {
@@ -349,193 +307,6 @@ export function SongPickerWindow({
       // Ignore quota errors
     }
   }, [uploadedSongs]);
-
-  // Pre-create and pre-load the official Spotify iFrame API controller BEFORE the user taps play,
-  // so pressing any song's play button calls loadUri() + play() synchronously inside the click gesture.
-  useEffect(() => {
-    if (embedMode !== 'controller') return;
-    const hostEl = embedHostRef.current;
-    if (!hostEl) return;
-
-    const initialTrack = MONGOLIAN_TRACKS[0];
-    if (!initialTrack?.spotifyTrackId) {
-      setEmbedMode('iframe');
-      return;
-    }
-
-    const initialUri = pendingTrackUriRef.current || `spotify:track:${initialTrack.spotifyTrackId}`;
-    let cancelled = false;
-    let settled = false;
-    let fallbackTimer: number | null = null;
-
-    const switchToIframeFallback = () => {
-      if (cancelled || settled) return;
-      destroySpotifyController();
-      setEmbedMode('iframe');
-    };
-
-    fallbackTimer = window.setTimeout(switchToIframeFallback, 4500);
-
-    loadSpotifyIframeApi()
-      .then((api) => {
-        if (cancelled) return;
-        const liveHost = embedHostRef.current;
-        if (!liveHost) return;
-
-        destroySpotifyController();
-        const inner = document.createElement('div');
-        inner.className = 'w-full h-[152px]';
-        liveHost.appendChild(inner);
-        embedInnerElRef.current = inner;
-
-        const targetUri = pendingTrackUriRef.current || initialUri;
-        try {
-          api.createController(
-            inner,
-            {
-              uri: targetUri,
-              width: '100%',
-              height: 152,
-            },
-            (controller) => {
-              if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-              if (cancelled) {
-                try {
-                  controller.destroy?.();
-                } catch {
-                  // Ignore
-                }
-                inner.remove();
-                return;
-              }
-              settled = true;
-              embedControllerRef.current = controller;
-              mountedUriRef.current = targetUri;
-
-              const createdIframe = liveHost.querySelector('iframe');
-              if (createdIframe) {
-                createdIframe.classList.add('block', 'w-full', 'h-[152px]', 'border-0', 'rounded-2xl');
-                createdIframe.setAttribute(
-                  'allow',
-                  'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
-                );
-              }
-
-              controller.addListener('ready', () => {
-                if (cancelled) return;
-                // Only play on ready if the user explicitly tapped a song's play button
-                if (!hasUserRequestedPlayRef.current) return;
-                try {
-                  const desired = pendingTrackUriRef.current;
-                  if (desired && desired !== mountedUriRef.current) {
-                    mountedUriRef.current = desired;
-                    controller.loadUri(desired);
-                  }
-                  controller.play();
-                } catch {
-                  // Ignore autoplay restriction; user can press play inside embed
-                }
-              });
-
-              controller.addListener('playback_update', (event) => {
-                if (typeof event?.data?.isPaused === 'boolean') {
-                  setIsPlayingNow(!event.data.isPaused);
-                }
-              });
-
-              // If the user already tapped a song before the controller finished loading, start it now
-              if (hasUserRequestedPlayRef.current) {
-                try {
-                  const desired = pendingTrackUriRef.current;
-                  if (desired && desired !== targetUri) {
-                    mountedUriRef.current = desired;
-                    controller.loadUri(desired);
-                  }
-                  controller.play();
-                } catch {
-                  // Ignore autoplay restriction
-                }
-              }
-            }
-          );
-        } catch {
-          if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-          switchToIframeFallback();
-        }
-      })
-      .catch(() => {
-        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-        switchToIframeFallback();
-      });
-
-    return () => {
-      cancelled = true;
-      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-    };
-  }, [embedMode]);
-
-  const startSongPlayback = (song: Song) => {
-    ambientVinylPlayer.pause();
-
-    if (song.source === 'mp3') {
-      hasUserRequestedPlayRef.current = false;
-      try {
-        embedControllerRef.current?.pause();
-      } catch {
-        // Ignore
-      }
-      setPlayingSong(song);
-      setIsPlayingNow(Boolean(song.audioUrl));
-      scrollPlayerIntoView('mp3');
-      if (!song.audioUrl) {
-        showNotice('Энэ MP3 файлыг дахин оруулан тоглуулна уу');
-      }
-      return;
-    }
-
-    const uri = song.spotifyTrackId ? `spotify:track:${song.spotifyTrackId}` : null;
-    if (!uri) {
-      setPlayingSong(song);
-      setIsPlayingNow(false);
-      return;
-    }
-
-    hasUserRequestedPlayRef.current = true;
-    pendingTrackUriRef.current = uri;
-    setUserTappedPlay(true);
-    setPlayingSong(song);
-    setIsPlayingNow(true);
-    scrollPlayerIntoView('spotify');
-
-    const hostEl = embedHostRef.current;
-    const hasLiveController = Boolean(
-      embedControllerRef.current &&
-        hostEl &&
-        hostEl.querySelector('iframe')
-    );
-
-    if (embedMode === 'controller' && hasLiveController && embedControllerRef.current) {
-      // Call loadUri (only when track changes) + play() SYNCHRONOUSLY inside the user's click handler
-      try {
-        if (mountedUriRef.current !== uri) {
-          mountedUriRef.current = uri;
-          embedControllerRef.current.loadUri(uri);
-        }
-        embedControllerRef.current.play();
-      } catch {
-        destroySpotifyController();
-        setEmbedMode('iframe');
-        setPlayAttemptKey((k) => k + 1);
-      }
-      return;
-    }
-
-    if (embedMode === 'iframe') {
-      // Re-mount the plain iframe with autoplay=1 on tap
-      setPlayAttemptKey((k) => k + 1);
-    }
-  };
-  startPlaybackRef.current = startSongPlayback;
 
   // Global pointer drag-and-drop onto the REAL frame photo
   useEffect(() => {
@@ -647,11 +418,12 @@ export function SongPickerWindow({
       }
 
       onUpdateAssignmentsRef.current(next);
+      setPlacingSong(null);
       triggerSnap(target);
       showNoticeRef.current(
         occupant
           ? `#${target + 1} дискэнд "${enriched.title}" солилоо`
-          : `#${target + 1} дискэнд "${enriched.title}" нэмэгдлээ`
+          : `#${target + 1} дискэнд "${enriched.title}" орлоо`
       );
     };
 
@@ -683,7 +455,6 @@ export function SongPickerWindow({
         const dy = e.clientY - pending.startY;
         const dist = Math.hypot(dx, dy);
 
-        // Inside the frame photo or using mouse: immediate threshold drag
         if (pending.fromSlot || pending.pointerType === 'mouse') {
           if (dist < DRAG_THRESHOLD_PX) return;
           promoteDrag(pending, e.clientX, e.clientY);
@@ -691,9 +462,8 @@ export function SongPickerWindow({
           return;
         }
 
-        // Touch inside sideways-scrolling artist row:
-        // upward vertical drag promotes immediately to drag-to-frame;
-        // horizontal swipe cancels pending drag so native sideways scrolling stays silky smooth!
+        // Touch inside sideways-scrolling row: upward vertical drag promotes immediately;
+        // horizontal swipe cancels pending drag so native sideways scrolling stays smooth
         if (dist >= 10) {
           if (dy < -8 && Math.abs(dy) > Math.abs(dx) * 1.2) {
             promoteDrag(pending, e.clientX, e.clientY);
@@ -769,7 +539,6 @@ export function SongPickerWindow({
     pendingDragRef.current = pending;
 
     if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
-    // On touch inside a horizontal scrolling row, long-press (~220ms) also initiates drag-to-frame
     if (!fromSlot && e.pointerType !== 'mouse') {
       longPressTimerRef.current = window.setTimeout(() => {
         if (pendingDragRef.current?.pointerId === pending.pointerId && !activeDragRef.current) {
@@ -804,51 +573,36 @@ export function SongPickerWindow({
     return false;
   };
 
-  const insertSongToFrame = (song: Song, labelOverride?: CustomLabelData) => {
+  // Start tap-to-place mode from a song card's 'Сонгох' button
+  const beginTapToPlace = (song: Song) => {
     const count = selectedFrame.discCount;
-
-    if (labelOverride) {
-      for (let i = 0; i < count; i++) {
-        if (assignments[i]?.id === song.id) {
-          const updated: Song = {
-            ...song,
-            artworkUrl: resolveArtwork(song),
-            customLabelUrl: labelOverride.customLabelUrl,
-            customLabelZoom: labelOverride.customLabelZoom,
-            customLabelOffsetX: labelOverride.customLabelOffsetX,
-            customLabelOffsetY: labelOverride.customLabelOffsetY,
-          };
-          onUpdateAssignments({ ...assignments, [i]: updated });
-          setUploadedSongs((prev) => prev.map((s) => (s.id === song.id ? updated : s)));
-          if (playingSong?.id === song.id) setPlayingSong(updated);
-          triggerSnap(i);
-          return;
-        }
+    let hasEmptySlot = false;
+    for (let i = 0; i < count; i++) {
+      if (!assignments[i]) {
+        hasEmptySlot = true;
+        break;
       }
     }
 
-    if (isSongAssigned(song) && !labelOverride) {
-      showNotice(`"${song.title}" аль хэдийн жаазанд сонгогдсон байна`);
-      return;
-    }
-
-    let targetSlot = -1;
-    if (selectedSlot !== null && selectedSlot < count && !assignments[selectedSlot]) {
-      targetSlot = selectedSlot;
-    } else {
-      for (let i = 0; i < count; i++) {
-        if (!assignments[i]) {
-          targetSlot = i;
-          break;
-        }
-      }
-    }
-
-    if (targetSlot === -1) {
+    if (!hasEmptySlot) {
+      setPlacingSong(null);
       showNotice(`Бүх ${count} диск дүүрсэн байна — × дарж суллана уу`);
       return;
     }
 
+    if (isSongAssigned(song)) {
+      setPlacingSong(null);
+      showNotice(`"${song.title}" аль хэдийн жаазанд сонгогдсон байна`);
+      return;
+    }
+
+    setPlacingSong(song);
+    window.requestAnimationFrame(() => {
+      frameSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const placeSongIntoSlot = (slotIdx: number, song: Song, labelOverride?: CustomLabelData) => {
     const resolvedArt = resolveArtwork(song);
     const enriched: Song = {
       ...song,
@@ -865,17 +619,32 @@ export function SongPickerWindow({
 
     onUpdateAssignments({
       ...assignments,
-      [targetSlot]: enriched,
+      [slotIdx]: enriched,
     });
-    setSelectedSlot(null);
-    triggerSnap(targetSlot);
+    setPlacingSong(null);
+    triggerSnap(slotIdx);
 
     if (labelOverride) {
       setUploadedSongs((prev) => prev.map((s) => (s.id === song.id ? enriched : s)));
-      if (playingSong?.id === song.id) setPlayingSong(enriched);
     }
+    showNotice(`#${slotIdx + 1} дискэнд "${song.title}" орлоо`);
+  };
 
-    showNotice(`#${targetSlot + 1} дискэнд "${song.title}" орлоо`);
+  const insertSongWithLabel = (song: Song, labelOverride: CustomLabelData) => {
+    const count = selectedFrame.discCount;
+    for (let i = 0; i < count; i++) {
+      if (assignments[i]?.id === song.id) {
+        placeSongIntoSlot(i, song, labelOverride);
+        return;
+      }
+    }
+    for (let i = 0; i < count; i++) {
+      if (!assignments[i]) {
+        placeSongIntoSlot(i, song, labelOverride);
+        return;
+      }
+    }
+    showNotice(`Бүх ${count} диск дүүрсэн байна — × дарж суллана уу`);
   };
 
   const removeSlot = (slotIdx: number) => {
@@ -884,14 +653,31 @@ export function SongPickerWindow({
     onUpdateAssignments(next);
   };
 
-  const handleSmallDiscClick = (slotIdx: number) => {
+  const handleSlotClick = (slotIdx: number) => {
     if (performance.now() < suppressClickUntilRef.current) return;
     const existing = assignments[slotIdx];
-    if (existing) {
-      startSongPlayback(existing);
+
+    if (placingSong) {
+      if (existing) {
+        // Clicking a filled slot cancels placement mode cleanly
+        setPlacingSong(null);
+        return;
+      }
+      placeSongIntoSlot(slotIdx, placingSong);
       return;
     }
-    setSelectedSlot((prev) => (prev === slotIdx ? null : slotIdx));
+
+    if (existing) {
+      startSongPlayback(existing);
+    }
+  };
+
+  // Tapping anywhere outside highlighted empty slots or 'Сонгох' buttons cancels placement mode
+  const handleWindowClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!placingSong) return;
+    const target = e.target as Element | null;
+    if (target?.closest('[data-empty-slot="true"], [data-select-song="true"]')) return;
+    setPlacingSong(null);
   };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -1005,22 +791,18 @@ export function SongPickerWindow({
       }
       return prev.filter((s) => s.id !== songId);
     });
-    if (playingSong?.id === songId) {
-      setIsPlayingNow(false);
-      setPlayingSong(null);
+    if (placingSong?.id === songId) {
+      setPlacingSong(null);
     }
   };
 
   const bigDiscArt = playingSong ? resolveArtwork(playingSong) : undefined;
-  const activeSpotifyTrackId =
-    playingSong?.spotifyTrackId || MONGOLIAN_TRACKS[0]?.spotifyTrackId || '';
-  const activeSpotifyTitle = playingSong?.spotifyTrackId
-    ? playingSong.title
-    : MONGOLIAN_TRACKS[0]?.title || 'Spotify';
-  const showNativeMp3Audio = Boolean(playingSong && playingSong.source === 'mp3');
 
   return (
-    <div className="min-h-[100svh] w-full bg-[#F2EFE9] text-[#141413] font-sans overflow-x-clip flex flex-col pb-14">
+    <div
+      onClick={handleWindowClick}
+      className="min-h-[100svh] w-full bg-[#F2EFE9] text-[#141413] font-sans overflow-x-clip flex flex-col pb-32"
+    >
       {/* Hidden multi-MP3 input */}
       <input
         ref={mp3InputRef}
@@ -1057,16 +839,7 @@ export function SongPickerWindow({
         <div className="max-w-[760px] mx-auto px-3.5 sm:px-6 h-13 flex items-center justify-between gap-2.5">
           <button
             type="button"
-            onClick={() => {
-              ambientVinylPlayer.pause();
-              try {
-                embedControllerRef.current?.pause();
-              } catch {
-                // Ignore
-              }
-              setIsPlayingNow(false);
-              onBack();
-            }}
+            onClick={onBack}
             aria-label="Буцах"
             className="h-9 w-9 rounded-full border border-black/18 bg-white text-[#141413] hover:border-[#912822] hover:text-[#912822] flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
@@ -1088,14 +861,14 @@ export function SongPickerWindow({
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[95] w-[min(92vw,360px)] rounded-2xl bg-[#141413]/95 text-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-center shadow-xl"
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[95] w-[min(92vw,360px)] rounded-2xl bg-[#141413]/95 text-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-center shadow-xl"
           >
             {notice}
           </div>
         )}
 
-        {/* 1) LARGE REAL FRAME PHOTO WITH BACKLIGHT GLOW & OVERLAID DISCS */}
-        <section className="space-y-2">
+        {/* 1) LARGE REAL FRAME PHOTO WITH BACKLIGHT GLOW, DISCS, & TAP-TO-PLACE HIGHLIGHTS */}
+        <section ref={frameSectionRef} className="space-y-2 scroll-mt-16">
           <div className="relative w-full mx-auto">
             {/* Warm backlight glow while playing */}
             <div
@@ -1116,7 +889,7 @@ export function SongPickerWindow({
                 isPlayingNow
                   ? 'shadow-[0_0_28px_rgba(255,180,76,0.72),0_18px_46px_rgba(0,0,0,0.28)]'
                   : 'shadow-[0_18px_42px_rgba(0,0,0,0.2)]'
-              } ${activeDrag ? 'ring-2 ring-[#912822]/45' : ''}`}
+              } ${activeDrag || placingSong ? 'ring-2 ring-[#912822]/55' : ''}`}
             >
               <img
                 src={selectedFrame.imageUrl}
@@ -1128,7 +901,7 @@ export function SongPickerWindow({
               {/* Inner backing behind all discs */}
               <FrameInnerBackgroundLayer frame={selectedFrame} background={frameBackground} />
 
-              {/* Big spinning vinyl disc (spins while playing) */}
+              {/* Big spinning vinyl disc (spins honestly while playing) */}
               <div
                 ref={bigDiscElRef}
                 style={{
@@ -1147,11 +920,11 @@ export function SongPickerWindow({
                 />
               </div>
 
-              {/* Small discs overlaid on frame photo (ZERO text overlay) */}
+              {/* Small discs overlaid on frame photo */}
               {selectedFrame.smallDiscs.map((spot, idx) => {
                 const assigned = assignments[idx];
                 const isHover = hoverTarget === idx;
-                const isSelectedTarget = selectedSlot === idx;
+                const isPlacementTarget = Boolean(placingSong && !assigned);
                 const isSnapping = snappingSlot === idx;
 
                 return (
@@ -1168,8 +941,8 @@ export function SongPickerWindow({
                     className={`absolute z-10 aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center transition-transform duration-200 ${
                       isHover
                         ? 'scale-112 z-20 ring-3 ring-[#912822]'
-                        : isSelectedTarget
-                          ? 'scale-105 z-20 ring-2 ring-[#912822]'
+                        : isPlacementTarget
+                          ? 'scale-108 z-20 ring-3 ring-[#912822] shadow-[0_0_0_4px_rgba(255,196,102,0.75)] animate-pulse'
                           : activeDrag && !assigned
                             ? 'ring-2 ring-[#D99B3D]'
                             : ''
@@ -1180,7 +953,7 @@ export function SongPickerWindow({
                         <button
                           type="button"
                           onPointerDown={(e) => beginDiscDrag(e, assigned, idx, true)}
-                          onClick={() => handleSmallDiscClick(idx)}
+                          onClick={() => handleSlotClick(idx)}
                           aria-label={assigned.title}
                           className="touch-none w-full h-full rounded-full overflow-hidden cursor-grab active:cursor-grabbing focus:outline-none"
                         >
@@ -1205,11 +978,27 @@ export function SongPickerWindow({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => handleSmallDiscClick(idx)}
-                        aria-label={`Хоосон диск ${idx + 1}`}
-                        className="w-full h-full rounded-full overflow-hidden cursor-pointer focus:outline-none"
+                        data-empty-slot="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSlotClick(idx);
+                        }}
+                        aria-label={
+                          placingSong
+                            ? `Энд тавих — диск ${idx + 1}`
+                            : `Хоосон диск ${idx + 1}`
+                        }
+                        className="relative w-full h-full rounded-full overflow-hidden cursor-pointer focus:outline-none flex items-center justify-center"
                       >
                         <BlankVinylDisc />
+                        {isPlacementTarget && (
+                          <span className="pointer-events-none absolute inset-0 rounded-full bg-[#912822]/78 flex flex-col items-center justify-center text-white leading-none px-0.5">
+                            <Plus className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.8]" />
+                            <span className="hidden sm:block text-[8px] font-bold mt-0.5">
+                              Энд тавих
+                            </span>
+                          </span>
+                        )}
                       </button>
                     )}
                   </div>
@@ -1218,62 +1007,21 @@ export function SongPickerWindow({
             </div>
           </div>
 
-          <p className="text-center text-xs text-[#525250]">
-            Дискээ чирж жааз руу оруулах эсвэл доорх дуунууд дээр товшино уу
-          </p>
+          {placingSong ? (
+            <div className="rounded-2xl border border-[#912822]/35 bg-[#912822]/10 px-3.5 py-2 text-center text-xs sm:text-sm font-bold text-[#912822]">
+              “{placingSong.title}” — гэрэлтсэн хоосон диск дээр дарж байрлуулна уу
+            </div>
+          ) : (
+            <p className="text-center text-xs text-[#525250]">
+              Дискээ чирж жааз руу оруулах эсвэл “Сонгох” товч дарна уу
+            </p>
+          )}
         </section>
 
-        {/* 2) OFFICIAL EMBED ONLY (pre-loaded under frame for instant single-tap playback) / NATIVE <audio controls> FOR MP3 */}
-        {showNativeMp3Audio && playingSong && (
-          <section
-            ref={mp3SectionRef}
-            className="scroll-mt-20 rounded-2xl border border-black/10 bg-white p-3 shadow-sm space-y-2"
-          >
-            <p className="text-xs font-bold text-[#141413] truncate">{playingSong.title}</p>
-            {playingSong.audioUrl ? (
-              <audio
-                key={playingSong.id}
-                src={playingSong.audioUrl}
-                controls
-                autoPlay
-                onPlay={() => setIsPlayingNow(true)}
-                onPause={() => setIsPlayingNow(false)}
-                onEnded={() => setIsPlayingNow(false)}
-                className="w-full block"
-              />
-            ) : (
-              <p className="text-xs text-[#6B6B68]">Энэ MP3 файлыг дахин оруулан тоглуулна уу.</p>
-            )}
-          </section>
-        )}
-
-        {activeSpotifyTrackId && (
-          <section
-            ref={embedSectionRef}
-            data-spotify-embed="true"
-            className="w-full scroll-mt-20 overflow-hidden rounded-2xl border border-black/12 shadow-md bg-[#121212] min-h-[152px]"
-          >
-            {embedMode === 'controller' ? (
-              <div ref={embedHostRef} className="w-full h-[152px]" />
-            ) : (
-              <iframe
-                key={`${activeSpotifyTrackId}-${playAttemptKey}`}
-                title={activeSpotifyTitle}
-                src={`${buildTrackEmbedUrl(activeSpotifyTrackId)}${userTappedPlay ? '&autoplay=1' : ''}`}
-                width="100%"
-                height="152"
-                loading="eager"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                className="block w-full h-[152px] border-0 rounded-2xl"
-              />
-            )}
-          </section>
-        )}
-
-        {/* 3) BACKING PICTURE — 'Арын зураг солих' (upload + presets + reset) */}
+        {/* 2) BACKING PICTURE — 'Арын зураг солих' (ONLY inside song window) */}
         <FrameBackgroundPicker value={frameBackground} onChange={onChangeFrameBackground} />
 
-        {/* 4) SEARCH + MULTI-MP3 UPLOAD */}
+        {/* 3) SEARCH + MULTI-MP3 UPLOAD */}
         <section className="flex items-center gap-2 min-w-0">
           <div className="flex-1 min-w-0 h-11 rounded-full bg-white border border-black/14 px-3.5 flex items-center gap-2 focus-within:border-[#141413] transition-colors">
             <Search className="h-4 w-4 text-[#6B6B68] shrink-0" />
@@ -1307,7 +1055,7 @@ export function SongPickerWindow({
           </button>
         </section>
 
-        {/* 5) UPLOADED MP3 ROW ('Миний MP3') */}
+        {/* 4) UPLOADED MP3 ROW ('Миний MP3') */}
         {filteredMp3s.length > 0 && (
           <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -1324,16 +1072,11 @@ export function SongPickerWindow({
                 return (
                   <article
                     key={song.id}
-                    className="snap-start shrink-0 w-[134px] sm:w-[148px] flex flex-col items-center gap-2 rounded-2xl border border-black/10 bg-white p-2.5 shadow-xs"
+                    className="snap-start shrink-0 w-[156px] sm:w-[168px] flex flex-col items-center gap-1.5 rounded-2xl border border-black/10 bg-white p-2.5 shadow-xs"
                   >
-                    <button
-                      type="button"
+                    <div
                       onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
-                      onClick={() => {
-                        if (performance.now() < suppressClickUntilRef.current) return;
-                        insertSongToFrame(song);
-                      }}
-                      className="relative w-full aspect-square p-0.5 cursor-grab active:cursor-grabbing focus:outline-none"
+                      className="relative w-full aspect-square p-0.5 cursor-grab active:cursor-grabbing"
                     >
                       <RoundSongDisc
                         song={song}
@@ -1342,13 +1085,13 @@ export function SongPickerWindow({
                         selected={assigned}
                         active={isActive}
                       />
-                    </button>
+                    </div>
 
                     <p className="w-full text-[12.5px] font-bold text-[#141413] leading-snug text-center line-clamp-2 break-words min-h-[2.4em]">
                       {song.title}
                     </p>
 
-                    <div className="w-full flex items-center justify-center gap-1.5 mt-auto">
+                    <div className="w-full flex items-center justify-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => startSongPlayback(song)}
@@ -1357,11 +1100,26 @@ export function SongPickerWindow({
                       >
                         <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                       </button>
+
+                      <button
+                        type="button"
+                        data-select-song="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          beginTapToPlace(song);
+                        }}
+                        className="flex-1 min-w-0 h-8 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-[11px] font-bold px-2 whitespace-nowrap transition-colors cursor-pointer"
+                      >
+                        Сонгох
+                      </button>
+                    </div>
+
+                    <div className="w-full flex items-center justify-center gap-1.5 pt-0.5">
                       <button
                         type="button"
                         onClick={() => setEditingVinylSong(song)}
                         aria-label="Зураг тохируулах"
-                        className="h-8 w-8 rounded-full border border-black/14 bg-[#F7F5F0] text-[#141413] flex items-center justify-center cursor-pointer shrink-0"
+                        className="h-7 flex-1 rounded-full border border-black/12 bg-white text-[#525250] hover:text-[#141413] flex items-center justify-center cursor-pointer"
                       >
                         <ImagePlus className="h-3.5 w-3.5" />
                       </button>
@@ -1369,7 +1127,7 @@ export function SongPickerWindow({
                         type="button"
                         onClick={() => handleDeleteMp3(song.id)}
                         aria-label="Устгах"
-                        className="h-8 w-8 rounded-full border border-black/14 bg-[#F7F5F0] hover:bg-[#FEE2E2] hover:text-[#912822] text-[#525250] flex items-center justify-center cursor-pointer shrink-0"
+                        className="h-7 flex-1 rounded-full border border-black/12 bg-white hover:bg-[#FEE2E2] hover:text-[#912822] text-[#525250] flex items-center justify-center cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1381,7 +1139,7 @@ export function SongPickerWindow({
           </section>
         )}
 
-        {/* 6) ALL 27 MONGOLIAN SONGS GROUPED BY GENRE, SIDEWAYS-SCROLLING ROWS */}
+        {/* 5) ALL 27 MONGOLIAN SONGS GROUPED BY GENRE, SIDEWAYS-SCROLLING ROWS */}
         {genreGroups.length === 0 && filteredMp3s.length === 0 ? (
           <div className="rounded-2xl border border-black/10 bg-white p-6 text-center space-y-1.5">
             <p className="text-sm font-bold text-[#141413]">“{searchQuery}” олдсонгүй</p>
@@ -1413,16 +1171,15 @@ export function SongPickerWindow({
                     return (
                       <article
                         key={song.id}
-                        className="snap-start shrink-0 w-[138px] sm:w-[152px] flex flex-col items-center gap-1.5 rounded-2xl border border-black/10 bg-white p-2.5 shadow-xs hover:border-black/25 transition-colors"
+                        className={`snap-start shrink-0 w-[156px] sm:w-[168px] flex flex-col items-center gap-1.5 rounded-2xl border bg-white p-2.5 shadow-xs transition-colors ${
+                          placingSong?.id === song.id
+                            ? 'border-[#912822] ring-2 ring-[#912822]/25'
+                            : 'border-black/10 hover:border-black/25'
+                        }`}
                       >
-                        <button
-                          type="button"
+                        <div
                           onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
-                          onClick={() => {
-                            if (performance.now() < suppressClickUntilRef.current) return;
-                            insertSongToFrame(song);
-                          }}
-                          className="relative w-full aspect-square p-0.5 cursor-grab active:cursor-grabbing focus:outline-none transition-transform active:scale-95"
+                          className="relative w-full aspect-square p-0.5 cursor-grab active:cursor-grabbing"
                         >
                           <RoundSongDisc
                             song={song}
@@ -1431,7 +1188,7 @@ export function SongPickerWindow({
                             selected={assigned}
                             active={isActive}
                           />
-                        </button>
+                        </div>
 
                         <p className="w-full text-[12.5px] font-bold text-[#141413] leading-snug text-center line-clamp-2 break-words min-h-[2.4em]">
                           {song.title}
@@ -1441,18 +1198,33 @@ export function SongPickerWindow({
                           {song.artist}
                         </p>
 
-                        <button
-                          type="button"
-                          onClick={() => startSongPlayback(song)}
-                          aria-label={`${song.title} тоглуулах`}
-                          className={`mt-1 h-8 w-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                            isActive && isPlayingNow
-                              ? 'bg-[#912822] text-white'
-                              : 'bg-[#141413] hover:bg-[#912822] text-white'
-                          }`}
-                        >
-                          <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
-                        </button>
+                        {/* Play + 'Сонгох' buttons side by side (zero overlap at 390px) */}
+                        <div className="mt-1 w-full flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startSongPlayback(song)}
+                            aria-label={`${song.title} тоглуулах`}
+                            className={`h-8 w-8 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                              isActive && isPlayingNow
+                                ? 'bg-[#912822] text-white'
+                                : 'bg-[#141413] hover:bg-[#912822] text-white'
+                            }`}
+                          >
+                            <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            data-select-song="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              beginTapToPlace(song);
+                            }}
+                            className="flex-1 min-w-0 h-8 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-[11px] font-bold px-2 whitespace-nowrap transition-colors cursor-pointer"
+                          >
+                            Сонгох
+                          </button>
+                        </div>
                       </article>
                     );
                   })}
@@ -1471,7 +1243,7 @@ export function SongPickerWindow({
           onTogglePlay={() => startSongPlayback(editingVinylSong)}
           onClose={() => setEditingVinylSong(null)}
           onAddToFrame={(song, label) => {
-            insertSongToFrame(song, label);
+            insertSongWithLabel(song, label);
             setEditingVinylSong(null);
           }}
         />

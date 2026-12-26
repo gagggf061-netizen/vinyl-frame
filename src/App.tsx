@@ -4,13 +4,14 @@ import { FRAME_PRODUCTS } from './data/catalog';
 import { DEFAULT_FRAME_BACKGROUND, sanitizeFrameBackground } from './data/frameBackgrounds';
 import { FrameMaterialId, FrameVersionId } from './data/frameVersions';
 import { AppView, DiscAssignments, FrameBackgroundState, Song } from './types';
-import { ambientVinylPlayer } from './utils/ambientAudio';
+import { GlobalPlayerProvider, useGlobalPlayer } from './context/GlobalPlayerContext';
 import { HeroSection } from './components/HeroSection';
 import { FrameShowcaseMain } from './components/FrameShowcaseMain';
 import { SongPickerWindow } from './components/SongPickerWindow';
 import { OrderWindow } from './components/OrderWindow';
 import { ProductDetailsSection } from './components/ProductDetailsSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
+import { BottomMiniPlayer } from './components/BottomMiniPlayer';
 
 const STORAGE_KEY_V3 = 'vinyl_frame_assignments_by_frame_v3';
 const LEGACY_ASSIGNMENTS_V2 = 'vinyl_frame_blue6_assignments_v2';
@@ -161,7 +162,9 @@ function loadSavedFrameBackground(): FrameBackgroundState {
   }
 }
 
-export default function App() {
+function AppShell() {
+  const { isPlaying } = useGlobalPlayer();
+
   const [activeView, setActiveView] = useState<AppView>(() => loadActiveView());
   const [selectedFrameId, setSelectedFrameId] = useState<string>(() => loadSelectedFrameId());
   const [selectedVersion, setSelectedVersion] = useState<FrameVersionId>(() => {
@@ -183,8 +186,6 @@ export default function App() {
     loadSavedFrameBackground()
   );
 
-  const [isSitePlaying, setIsSitePlaying] = useState(false);
-
   const selectedFrame = useMemo(
     () => FRAME_PRODUCTS.find((f) => f.id === selectedFrameId) || FRAME_PRODUCTS[0],
     [selectedFrameId]
@@ -196,10 +197,6 @@ export default function App() {
   );
 
   const navigateTo = useCallback((view: AppView) => {
-    ambientVinylPlayer.pause();
-    if (view === 'songs' || view === 'order') {
-      setIsSitePlaying(false);
-    }
     setActiveView(view);
     try {
       localStorage.setItem(ACTIVE_VIEW_KEY, view);
@@ -207,17 +204,6 @@ export default function App() {
       // Ignore
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
-
-  const handleHeroPlayingChange = useCallback((playing: boolean) => {
-    setIsSitePlaying(playing);
-  }, []);
-
-  useEffect(() => {
-    ambientVinylPlayer.pause();
-    return () => {
-      ambientVinylPlayer.destroy();
-    };
   }, []);
 
   const scrollToProduct = useCallback(() => {
@@ -365,13 +351,12 @@ export default function App() {
           >
             <main className="flex-1 w-full">
               <HeroSection
-                onHeroPlayingChange={handleHeroPlayingChange}
                 onScrollToProduct={scrollToProduct}
                 onOpenCustomizer={() => navigateTo('songs')}
               />
 
               <FrameShowcaseMain
-                isSitePlaying={isSitePlaying}
+                isSitePlaying={isPlaying}
                 selectedFrame={selectedFrame}
                 onSelectFrame={handleSelectFrame}
                 selectedVersion={selectedVersion}
@@ -390,8 +375,8 @@ export default function App() {
               <HowItWorksSection />
             </main>
 
-            {/* Quiet Footer */}
-            <footer className="w-full bg-[#121316] text-[#C8C3BA] py-10 sm:py-12 border-t border-white/8">
+            {/* Quiet Footer with safe clearance for BottomMiniPlayer */}
+            <footer className="w-full bg-[#121316] text-[#C8C3BA] pt-10 pb-28 sm:pt-12 sm:pb-28 border-t border-white/8">
               <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div>
                   <p className="font-display text-xl font-bold tracking-[0.04em] text-[#F2EFE9]">
@@ -419,6 +404,16 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {/* Fixed Bottom Sticky Mini Player shared across Main & Song Window */}
+      {(activeView === 'main' || activeView === 'songs') && <BottomMiniPlayer />}
     </MotionConfig>
+  );
+}
+
+export default function App() {
+  return (
+    <GlobalPlayerProvider>
+      <AppShell />
+    </GlobalPlayerProvider>
   );
 }
