@@ -4,7 +4,7 @@ import { FRAME_PRODUCTS } from './data/catalog';
 import { DEFAULT_FRAME_BACKGROUND, sanitizeFrameBackground } from './data/frameBackgrounds';
 import { FrameMaterialId, FrameVersionId } from './data/frameVersions';
 import { AppView, DiscAssignments, FrameBackgroundState, Song } from './types';
-import { GlobalPlayerProvider, useGlobalPlayer } from './context/GlobalPlayerContext';
+import { GlobalPlayerProvider } from './context/GlobalPlayerContext';
 import { HeroSection } from './components/HeroSection';
 import { FrameShowcaseMain } from './components/FrameShowcaseMain';
 import { SongPickerWindow } from './components/SongPickerWindow';
@@ -164,8 +164,6 @@ function loadSavedFrameBackground(): FrameBackgroundState {
 }
 
 function AppShell() {
-  const { isPlaying } = useGlobalPlayer();
-
   const [activeView, setActiveView] = useState<AppView>(() => loadActiveView());
   const [selectedFrameId, setSelectedFrameId] = useState<string>(() => loadSelectedFrameId());
   const [selectedVersion, setSelectedVersion] = useState<FrameVersionId>(() => {
@@ -398,9 +396,7 @@ function AppShell() {
               />
 
               <FrameShowcaseMain
-                isSitePlaying={isPlaying}
                 selectedFrame={selectedFrame}
-                onSelectFrame={handleSelectFrame}
                 selectedVersion={selectedVersion}
                 onSelectVersion={handleSelectVersion}
                 selectedMaterial={selectedMaterial}
@@ -408,8 +404,6 @@ function AppShell() {
                 assignments={currentAssignments}
                 uploadedCoverUrl={uploadedCoverUrl}
                 frameBackground={frameBackground}
-                cleanView={cleanView}
-                onToggleCleanView={() => setCleanView((v) => !v)}
                 onOpenSongsWindow={() => navigateTo('songs')}
                 onOpenOrderWindow={() => navigateTo('order')}
               />

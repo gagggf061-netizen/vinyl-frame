@@ -8,6 +8,7 @@ interface VinylDiscPreviewProps {
   labelOffsetX?: number;
   labelOffsetY?: number;
   isPlaying?: boolean;
+  hideBlueLabel?: boolean;
   sizeClass?: string;
   className?: string;
   alt?: string;
@@ -15,7 +16,7 @@ interface VinylDiscPreviewProps {
 
 /**
  * Displays the attached full black vinyl disc image with an optional customized
- * picture clipped tightly inside its center blue label circle while leaving the
+ * picture clipped tightly inside its center label circle while leaving the
  * black vinyl grooves untouched.
  */
 export function VinylDiscPreview({
@@ -24,46 +25,66 @@ export function VinylDiscPreview({
   labelOffsetX = 0,
   labelOffsetY = 0,
   isPlaying = false,
+  hideBlueLabel = false,
   sizeClass = 'w-full h-full',
   className = '',
-  alt = 'Цэнхэр шошготой хар винил пянз',
+  alt = 'Хар винил пянз',
 }: VinylDiscPreviewProps) {
+  const labelDiameter = hideBlueLabel
+    ? VINYL_LABEL_CIRCLE.diameter + 2
+    : VINYL_LABEL_CIRCLE.diameter;
+
   return (
     <div
       className={`relative rounded-full aspect-square overflow-hidden select-none ${sizeClass} ${className}`}
     >
-      <div
-        className="relative w-full h-full scale-[1.06] animate-vinyl-play will-change-transform"
-        style={{ animationPlayState: isPlaying ? 'running' : 'paused' }}
-      >
-        <img
-          src={BLUE_VINYL_DISC_URL}
-          alt={alt}
-          draggable={false}
-          className="w-full h-full object-cover block pointer-events-none"
-        />
+      <div className="relative w-full h-full scale-[1.06]">
+        <div
+          className="relative w-full h-full animate-vinyl-play will-change-transform"
+          style={{ animationPlayState: isPlaying ? 'running' : 'paused' }}
+        >
+          <img
+            src={BLUE_VINYL_DISC_URL}
+            alt={alt}
+            draggable={false}
+            className="w-full h-full object-cover block pointer-events-none"
+          />
 
-        {labelImageUrl && (
-          <div
-            style={{
-              left: `${VINYL_LABEL_CIRCLE.cx}%`,
-              top: `${VINYL_LABEL_CIRCLE.cy}%`,
-              width: `${VINYL_LABEL_CIRCLE.diameter}%`,
-            }}
-            className="absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden pointer-events-none"
-          >
-            <img
-              src={labelImageUrl}
-              alt=""
-              draggable={false}
-              className="w-full h-full object-cover block select-none pointer-events-none will-change-transform"
+          {(labelImageUrl || hideBlueLabel) && (
+            <div
               style={{
-                transform: `translate(${labelOffsetX}%, ${labelOffsetY}%) scale(${labelZoom})`,
-                transformOrigin: 'center center',
+                left: `${VINYL_LABEL_CIRCLE.cx}%`,
+                top: `${VINYL_LABEL_CIRCLE.cy}%`,
+                width: `${labelDiameter}%`,
               }}
-            />
-          </div>
-        )}
+              className={`absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden pointer-events-none flex items-center justify-center ${
+                hideBlueLabel
+                  ? 'bg-[#18191D] ring-1 ring-black/45 shadow-inner'
+                  : ''
+              }`}
+            >
+              {labelImageUrl ? (
+                <img
+                  src={labelImageUrl}
+                  alt=""
+                  draggable={false}
+                  className="w-full h-full object-cover block select-none pointer-events-none will-change-transform"
+                  style={{
+                    transform: `translate(${labelOffsetX}%, ${labelOffsetY}%) scale(${labelZoom})`,
+                    transformOrigin: 'center center',
+                  }}
+                />
+              ) : null}
+
+              {hideBlueLabel && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute w-[11%] h-[11%] rounded-full bg-[#141413] ring-1 ring-white/45 shadow-sm"
+                />
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

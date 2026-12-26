@@ -203,7 +203,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
 
   return (
     <section
-      className={`relative min-h-[100dvh] w-full flex flex-col justify-between overflow-x-clip overflow-y-clip touch-pan-y select-none transition-colors duration-500 ${
+      className={`relative w-full flex flex-col overflow-x-clip overflow-y-clip touch-pan-y select-none transition-colors duration-500 ${
         isLightBackdrop ? 'text-[#141413]' : 'text-white'
       }`}
     >
@@ -249,14 +249,14 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
           className="absolute inset-0 transition-opacity duration-500"
           style={{
             background: isLightBackdrop
-              ? 'linear-gradient(180deg, rgba(246,243,237,0.58) 0%, rgba(246,243,237,0.34) 40%, rgba(246,243,237,0.72) 80%, rgba(246,243,237,0.88) 100%)'
-              : 'linear-gradient(180deg, rgba(10,11,14,0.52) 0%, rgba(10,11,14,0.28) 38%, rgba(10,11,14,0.68) 78%, rgba(10,11,14,0.88) 100%)',
+              ? 'linear-gradient(180deg, rgba(246,243,237,0.58) 0%, rgba(246,243,237,0.34) 40%, rgba(246,243,237,0.68) 82%, rgba(246,243,237,0.82) 100%)'
+              : 'linear-gradient(180deg, rgba(10,11,14,0.50) 0%, rgba(10,11,14,0.26) 40%, rgba(10,11,14,0.58) 82%, rgba(10,11,14,0.74) 100%)',
           }}
         />
       </div>
 
       {/* Minimal Top Bar */}
-      <header className="relative z-30 w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-3.5 sm:py-5 flex items-center justify-between gap-4">
+      <header className="relative z-30 w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-3 sm:py-4 flex items-center justify-between gap-4">
         <a
           href="#"
           className={`font-display text-lg sm:text-xl font-bold tracking-[0.04em] whitespace-nowrap shrink-0 transition-colors duration-500 hover:opacity-80 ${
@@ -380,7 +380,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
       </AnimatePresence>
 
       {/* Center Stage: Title + 3D Coverflow Carousel + Player Controls + 'Жааз үзэх' */}
-      <div className="relative z-10 flex-1 w-full flex flex-col items-center justify-center px-3 sm:px-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-1 gap-3.5 sm:gap-5">
+      <div className="relative z-10 w-full flex flex-col items-center px-3 sm:px-6 pt-2 pb-8 sm:pt-3 sm:pb-10 gap-3.5 sm:gap-5">
         <div className="text-center space-y-1">
           <h1
             className={`font-display font-bold uppercase tracking-[0.06em] text-[clamp(2rem,8.5vw,3.6rem)] leading-[0.92] transition-colors duration-500 ${
