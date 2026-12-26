@@ -159,12 +159,6 @@ export function OrderWindow({
       `Хувилбар: ${activeVersion.label}`,
       `Өнгө / материал: ${activeMaterial.label}`,
       `Арын зураг: ${bgLabel}`,
-      ...(pricing.materialAddon > 0
-        ? [
-            `Үндсэн үнэ: ${formatMntPrice(pricing.basePrice)}`,
-            `Градиент акрил нэмэлт: +${formatMntPrice(pricing.materialAddon)}`,
-          ]
-        : [`Үндсэн үнэ: ${formatMntPrice(pricing.basePrice)}`]),
       `Нийт үнэ: ${formatMntPrice(pricing.totalPrice)}`,
       'Дуунууд:',
       ...Array.from({ length: selectedFrame.discCount }, (_, i) =>
@@ -393,27 +387,9 @@ export function OrderWindow({
             </div>
           </div>
 
-          {/* Price / Total Summary Line with material add-on breakdown */}
-          <div className="pt-3 border-t border-black/10 space-y-1.5">
-            {pricing.materialAddon > 0 && (
-              <>
-                <div className="flex items-baseline justify-between gap-3 text-xs sm:text-sm text-[#525250]">
-                  <span>
-                    Үндсэн үнэ ({selectedFrame.shortName} · {activeVersion.label})
-                  </span>
-                  <span className="font-semibold text-[#141413] tabular-nums shrink-0">
-                    {formatMntPrice(pricing.basePrice)}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-3 text-xs sm:text-sm text-[#525250]">
-                  <span>Градиент акрил хувилбар</span>
-                  <span className="font-semibold text-[#912822] tabular-nums shrink-0">
-                    +{formatMntPrice(pricing.materialAddon)}
-                  </span>
-                </div>
-              </>
-            )}
-            <div className="flex items-baseline justify-between gap-3 pt-1">
+          {/* Price / Total Summary Line (single total only) */}
+          <div className="pt-3 border-t border-black/10">
+            <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm font-bold text-[#141413]">Нийт үнэ</span>
               <span className="text-xl sm:text-2xl font-bold text-[#912822] tabular-nums">
                 {formatMntPrice(pricing.totalPrice)}
