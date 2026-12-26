@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, Music, ShoppingBag } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
 import { UNIFIED_FRAME_OUTER_CLASS } from '../data/catalog';
-import { CATALOG_TOTAL_COUNT } from '../data/mongolianTracks';
 import {
   calculateFramePrice,
   formatMntPrice,
@@ -74,25 +73,9 @@ export function FrameShowcaseMain({
   return (
     <section
       id="product"
-      className="relative w-full bg-[#EAEAE7] text-[#141413] pt-5 pb-10 sm:pt-8 sm:pb-14 lg:pt-10 lg:pb-16 border-t border-[#141413]/10 overflow-x-clip font-sans"
+      className="relative w-full bg-transparent text-[var(--ink)] pt-2 pb-10 sm:pt-4 sm:pb-14 lg:pt-6 lg:pb-16 overflow-x-clip font-sans transition-colors duration-700"
     >
       <div className="w-full max-w-[780px] mx-auto px-4 sm:px-6 space-y-5 sm:space-y-6">
-        {/* Heading */}
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-          className="min-w-0"
-        >
-          <p className="text-xs font-semibold text-[#912822]">
-            NFC винил дууны жааз · <span className="tabular-nums">{CATALOG_TOTAL_COUNT} дуу</span>
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-bold leading-tight text-[#141413] mt-0.5">
-            {selectedFrame.name}
-          </h2>
-        </motion.div>
-
         {/* (a) FRAME DIRECTLY FIRST */}
         <motion.div
           role="button"
@@ -130,7 +113,7 @@ export function FrameShowcaseMain({
             frame={selectedFrame}
             frameBackground={frameBackground}
             cleanView={false}
-            className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.008]`}
+            className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_26px_60px_rgba(0,0,0,0.34)] transition-transform duration-300 group-hover:scale-[1.008]`}
           >
             {/* Big disc: displays current song artwork, spins when playing (keeps angle when paused), tap toggles play/pause only */}
             <button
@@ -185,48 +168,56 @@ export function FrameShowcaseMain({
 
         {/* (b) SINGLE CLEAN TOTAL PRICE (no breakdown lines) */}
         <div className="flex items-center justify-center sm:justify-start pt-1">
-          <p className="text-[clamp(1.9rem,7vw,2.6rem)] font-bold text-[#912822] tabular-nums leading-none tracking-tight">
+          <p className="text-[clamp(1.9rem,7vw,2.6rem)] font-bold text-[var(--accent-price)] tabular-nums leading-none tracking-tight transition-colors duration-700">
             {formatMntPrice(pricing.totalPrice)}
           </p>
         </div>
 
         {/* (c) MATERIAL SELECTOR (disc count selector lives inside SongPickerWindow) */}
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <p className="text-xs sm:text-sm font-semibold text-[#525250]">Өнгө / материал</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {FRAME_MATERIALS.map((mat) => {
-                const active = selectedMaterial === mat.id;
-                return (
-                  <button
-                    key={mat.id}
-                    type="button"
-                    onClick={() => onSelectMaterial(mat.id)}
-                    aria-pressed={active}
-                    className={`w-full rounded-2xl border px-4 py-3 text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                      active
-                        ? 'bg-white border-[#141413] ring-1 ring-[#141413] shadow-sm'
-                        : 'bg-white/75 border-black/14 hover:bg-white hover:border-black/30'
-                    }`}
+        <div className="space-y-2">
+          <p className="text-xs sm:text-sm font-semibold text-[var(--ink-soft)] transition-colors duration-700">
+            Өнгө / материал
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {FRAME_MATERIALS.map((mat) => {
+              const active = selectedMaterial === mat.id;
+              return (
+                <button
+                  key={mat.id}
+                  type="button"
+                  onClick={() => onSelectMaterial(mat.id)}
+                  aria-pressed={active}
+                  style={{
+                    backgroundColor: active ? 'var(--glass-strong)' : 'var(--glass)',
+                    borderColor: active ? 'var(--glass-border-strong)' : 'var(--glass-border)',
+                    boxShadow: active ? 'var(--card-shadow)' : undefined,
+                  }}
+                  className="w-full rounded-2xl border backdrop-blur-md px-4 py-3 text-left transition-all duration-300 cursor-pointer flex items-center justify-between gap-3 hover:brightness-[1.04]"
+                >
+                  <span className="text-sm font-bold text-[var(--ink)] leading-snug transition-colors duration-700">
+                    {mat.label}
+                  </span>
+                  <span
+                    style={
+                      mat.addonPrice > 0
+                        ? active
+                          ? { backgroundColor: '#912822', color: '#FFFFFF' }
+                          : {
+                              backgroundColor: 'var(--accent-soft-bg)',
+                              color: 'var(--accent-soft-text)',
+                            }
+                        : {
+                            backgroundColor: 'var(--chip-bg)',
+                            color: 'var(--chip-text)',
+                          }
+                    }
+                    className="text-xs font-bold tabular-nums px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap transition-colors duration-500"
                   >
-                    <span className="text-sm font-bold text-[#141413] leading-snug">
-                      {mat.label}
-                    </span>
-                    <span
-                      className={`text-xs font-bold tabular-nums px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap ${
-                        mat.addonPrice > 0
-                          ? active
-                            ? 'bg-[#912822] text-white'
-                            : 'bg-[#912822]/10 text-[#912822]'
-                          : 'bg-[#F0EFEA] text-[#525250]'
-                      }`}
-                    >
-                      {mat.addonLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {mat.addonLabel}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -235,7 +226,7 @@ export function FrameShowcaseMain({
           <button
             type="button"
             onClick={onOpenOrderWindow}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#912822] hover:bg-[#761E19] active:scale-[0.98] text-white px-4 sm:px-7 py-3.5 text-sm sm:text-base font-bold transition-all cursor-pointer whitespace-nowrap shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#912822] hover:bg-[#761E19] active:scale-[0.98] text-white px-4 sm:px-7 py-3.5 text-sm sm:text-base font-bold transition-all cursor-pointer whitespace-nowrap shadow-md"
           >
             <ShoppingBag className="h-4 w-4 shrink-0" />
             <span>Авах</span>
@@ -244,7 +235,11 @@ export function FrameShowcaseMain({
           <button
             type="button"
             onClick={onOpenSongsWindow}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#141413] hover:bg-[#2B2D33] active:scale-[0.98] text-white px-4 sm:px-6 py-3.5 text-sm sm:text-base font-bold transition-all cursor-pointer whitespace-nowrap shadow-sm"
+            style={{
+              backgroundColor: 'var(--btn-secondary-bg)',
+              color: 'var(--btn-secondary-text)',
+            }}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-full active:scale-[0.98] hover:opacity-92 px-4 sm:px-6 py-3.5 text-sm sm:text-base font-bold transition-all duration-500 cursor-pointer whitespace-nowrap shadow-md"
           >
             <Music className="h-4 w-4 shrink-0" />
             <span>Дуу сонгох</span>
@@ -264,12 +259,21 @@ export function FrameShowcaseMain({
                   type="button"
                   onClick={() => handleChooseVersion(ver.id)}
                   aria-pressed={active}
-                  className={`min-h-[54px] sm:min-h-[58px] rounded-2xl border px-1.5 py-2 sm:px-3.5 sm:py-3 text-center text-[11px] sm:text-sm font-bold leading-tight break-words transition-all cursor-pointer flex items-center justify-center min-w-0 ${
+                  style={
                     active
-                      ? 'bg-[#141413] border-[#141413] text-white shadow-md ring-2 ring-[#912822]/30'
-                      : unavailable
-                        ? 'bg-white/55 border-black/12 text-[#80807C] hover:border-[#912822]/45'
-                        : 'bg-white border-black/15 text-[#2D2D2A] hover:border-[#141413]'
+                      ? {
+                          backgroundColor: 'var(--btn-active-bg)',
+                          borderColor: 'var(--btn-active-bg)',
+                          color: 'var(--btn-active-text)',
+                        }
+                      : {
+                          backgroundColor: 'var(--glass)',
+                          borderColor: 'var(--glass-border)',
+                          color: unavailable ? 'var(--ink-muted)' : 'var(--ink)',
+                        }
+                  }
+                  className={`min-h-[54px] sm:min-h-[58px] rounded-2xl border backdrop-blur-md px-1.5 py-2 sm:px-3.5 sm:py-3 text-center text-[11px] sm:text-sm font-bold leading-tight break-words transition-all duration-300 cursor-pointer flex items-center justify-center min-w-0 ${
+                    active ? 'shadow-md ring-2 ring-[#912822]/40' : unavailable ? 'opacity-72' : 'hover:opacity-95'
                   }`}
                 >
                   <span className="break-words">{ver.label}</span>
@@ -281,7 +285,12 @@ export function FrameShowcaseMain({
           {bluetoothNote && (
             <p
               role="status"
-              className="inline-flex items-center gap-2 rounded-xl border border-[#912822]/25 bg-[#912822]/8 px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#912822]"
+              style={{
+                backgroundColor: 'var(--accent-soft-bg)',
+                color: 'var(--accent-soft-text)',
+                borderColor: 'var(--glass-border)',
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border backdrop-blur-md px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors duration-500"
             >
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{bluetoothNote}</span>
@@ -296,26 +305,31 @@ export function FrameShowcaseMain({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="rounded-2xl border border-black/12 bg-white p-4 sm:p-5 space-y-3 shadow-sm"
+              style={{
+                backgroundColor: 'var(--glass)',
+                borderColor: 'var(--glass-border)',
+                boxShadow: 'var(--card-shadow)',
+              }}
+              className="rounded-2xl border backdrop-blur-md p-4 sm:p-5 space-y-3 transition-colors duration-700"
             >
               <div>
-                <h3 className="text-base font-bold text-[#141413]">{activeVersion.label}</h3>
-                <p className="text-xs sm:text-sm text-[#525250] mt-0.5 leading-relaxed">
+                <h3 className="text-base font-bold text-[var(--ink)]">{activeVersion.label}</h3>
+                <p className="text-xs sm:text-sm text-[var(--ink-soft)] mt-0.5 leading-relaxed">
                   {activeVersion.shortDesc}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs font-bold text-[#141413] mb-1.5">Давуу тал</p>
+                <p className="text-xs font-bold text-[var(--ink)] mb-1.5">Давуу тал</p>
                 <ul className="space-y-1.5">
                   {activeVersion.advantages.map((item) => (
                     <li
                       key={item}
-                      className="flex items-start gap-2 text-xs sm:text-sm text-[#454542] leading-relaxed"
+                      className="flex items-start gap-2 text-xs sm:text-sm text-[var(--ink-soft)] leading-relaxed"
                     >
                       <span
                         aria-hidden="true"
-                        className="mt-2 h-1.5 w-1.5 rounded-full bg-[#912822] shrink-0"
+                        className="mt-2 h-1.5 w-1.5 rounded-full bg-[var(--accent-price)] shrink-0"
                       />
                       <span>{item}</span>
                     </li>
@@ -323,15 +337,17 @@ export function FrameShowcaseMain({
                 </ul>
               </div>
 
-              <div className="pt-2 border-t border-black/8">
-                <p className="text-xs font-bold text-[#141413] mb-1">Хэрхэн ажилладаг</p>
-                <p className="text-xs sm:text-sm text-[#454542] leading-relaxed">
+              <div className="pt-2 border-t border-[var(--divider)]">
+                <p className="text-xs font-bold text-[var(--ink)] mb-1">Хэрхэн ажилладаг</p>
+                <p className="text-xs sm:text-sm text-[var(--ink-soft)] leading-relaxed">
                   {activeVersion.howItWorks}
                 </p>
               </div>
 
               {activeVersion.note && (
-                <p className="text-xs font-medium text-[#912822]">{activeVersion.note}</p>
+                <p className="text-xs font-semibold text-[var(--accent-price)]">
+                  {activeVersion.note}
+                </p>
               )}
             </motion.div>
           </AnimatePresence>

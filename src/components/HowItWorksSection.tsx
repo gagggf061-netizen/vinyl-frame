@@ -5,7 +5,7 @@ export function HowItWorksSection() {
   return (
     <section
       id="how-it-works"
-      className="w-full bg-[#E8E3D9] text-[#141413] py-16 sm:py-24 border-t border-[#141413]/8"
+      className="w-full bg-transparent text-[var(--ink)] py-12 sm:py-20 transition-colors duration-700"
     >
       <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
@@ -15,7 +15,7 @@ export function HowItWorksSection() {
           transition={{ duration: 0.6 }}
           className="mb-10"
         >
-          <h2 className="font-display font-bold text-[clamp(1.85rem,3.6vw,2.6rem)] leading-tight text-[#141413]">
+          <h2 className="font-display font-bold text-[clamp(1.85rem,3.6vw,2.6rem)] leading-tight text-[var(--ink)] transition-colors duration-700">
             3 алхмаар тохируулна
           </h2>
         </motion.div>
@@ -26,13 +26,13 @@ export function HowItWorksSection() {
               num: '01',
               icon: GripVertical,
               title: 'Чирж тавих',
-              desc: 'Дууны жагсаалтаас эсвэл MP3 файлаасаа бариулаас чирж 6 жижиг диск дээр тавина.',
+              desc: 'Дууны жагсаалтаас эсвэл MP3 файлаасаа бариулаас чирж жижиг диск дээр тавина.',
             },
             {
               num: '02',
               icon: Disc3,
               title: 'Том диск дээр тоглуулах',
-              desc: 'Аль ч дууг том цэнхэр пянз дээр тавихад гэрэл асч, пянз эргэлдэн тоглоно.',
+              desc: 'Аль ч дууг том пянз дээр тоглуулахад гэрэл асч, пянз эргэлдэн тоглоно.',
             },
             {
               num: '03',
@@ -49,18 +49,20 @@ export function HowItWorksSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.3 }}
                 transition={{ duration: 0.55, delay: i * 0.08 }}
-                className="pt-5 border-t border-[#141413]/20"
+                className="pt-5 border-t border-[var(--divider)] transition-colors duration-700"
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="font-mono text-xs text-[#912822] font-semibold">
+                  <span className="font-mono text-xs text-[var(--accent-price)] font-semibold transition-colors duration-700">
                     {step.num}
                   </span>
-                  <Icon className="h-4 w-4 text-[#4F4D47]" />
+                  <Icon className="h-4 w-4 text-[var(--ink-soft)] transition-colors duration-700" />
                 </div>
-                <h3 className="font-display text-2xl font-bold text-[#141413] mb-1.5">
+                <h3 className="font-display text-2xl font-bold text-[var(--ink)] mb-1.5 transition-colors duration-700">
                   {step.title}
                 </h3>
-                <p className="text-sm leading-relaxed text-[#4F4D47]">{step.desc}</p>
+                <p className="text-sm leading-relaxed text-[var(--ink-soft)] transition-colors duration-700">
+                  {step.desc}
+                </p>
               </motion.div>
             );
           })}

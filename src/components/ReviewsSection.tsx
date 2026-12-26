@@ -213,7 +213,13 @@ function ComposedReviewFramePhoto({ spec }: { spec: ComposedFramePhotoSpec }) {
 
 function ReviewerAvatar({ review }: { review: CustomerReview }) {
   return (
-    <div className="relative h-10 w-10 rounded-full overflow-hidden border border-black/12 bg-[#EAE6DE] shrink-0">
+    <div
+      style={{
+        borderColor: 'var(--glass-border)',
+        backgroundColor: 'var(--media-tint)',
+      }}
+      className="relative h-10 w-10 rounded-full overflow-hidden border shrink-0"
+    >
       <img
         src={REVIEWER_AVATARS_GRID}
         alt={review.name}
@@ -251,7 +257,7 @@ export function ReviewsSection() {
     <section
       id="reviews"
       aria-labelledby="reviews-heading"
-      className="w-full bg-[#F2EFE9] text-[#141413] py-12 sm:py-16 border-t border-black/10 overflow-x-clip font-sans"
+      className="w-full bg-transparent text-[var(--ink)] py-10 sm:py-16 overflow-x-clip font-sans transition-colors duration-700"
     >
       <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Header + average rating + desktop scroll arrows */}
@@ -259,18 +265,21 @@ export function ReviewsSection() {
           <div className="space-y-1.5">
             <h2
               id="reviews-heading"
-              className="text-2xl sm:text-3xl font-bold text-[#141413] leading-tight"
+              className="text-2xl sm:text-3xl font-bold text-[var(--ink)] leading-tight transition-colors duration-700"
             >
               Сэтгэгдэл
             </h2>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-[#454542]">
-              <span className="inline-flex items-center gap-0.5 text-[#D99B3D]" aria-hidden="true">
+            <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--ink-soft)] transition-colors duration-700">
+              <span
+                className="inline-flex items-center gap-0.5 text-[var(--star-filled)]"
+                aria-hidden="true"
+              >
                 {Array.from({ length: 5 }).map((_, i) => (
                   <Star key={i} className="h-4 w-4 fill-current" />
                 ))}
               </span>
-              <span className="font-bold text-[#141413] tabular-nums">{averageRating}</span>
-              <span className="text-[#6B6B68]">·</span>
+              <span className="font-bold text-[var(--ink)] tabular-nums">{averageRating}</span>
+              <span className="text-[var(--ink-muted)]">·</span>
               <span className="tabular-nums font-medium">{CUSTOMER_REVIEWS.length} сэтгэгдэл</span>
             </div>
           </div>
@@ -280,7 +289,11 @@ export function ReviewsSection() {
               type="button"
               onClick={() => scrollByCard(-1)}
               aria-label="Өмнөх сэтгэгдэл"
-              className="h-10 w-10 rounded-full border border-black/16 bg-white hover:border-[#912822] hover:text-[#912822] text-[#141413] flex items-center justify-center transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--glass)',
+                borderColor: 'var(--glass-border)',
+              }}
+              className="h-10 w-10 rounded-full border backdrop-blur-md text-[var(--ink)] hover:opacity-85 flex items-center justify-center transition-all cursor-pointer"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -288,7 +301,11 @@ export function ReviewsSection() {
               type="button"
               onClick={() => scrollByCard(1)}
               aria-label="Дараагийн сэтгэгдэл"
-              className="h-10 w-10 rounded-full border border-black/16 bg-white hover:border-[#912822] hover:text-[#912822] text-[#141413] flex items-center justify-center transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--glass)',
+                borderColor: 'var(--glass-border)',
+              }}
+              className="h-10 w-10 rounded-full border backdrop-blur-md text-[var(--ink)] hover:opacity-85 flex items-center justify-center transition-all cursor-pointer"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -303,10 +320,18 @@ export function ReviewsSection() {
           {CUSTOMER_REVIEWS.map((review) => (
             <article
               key={review.id}
-              className="snap-start shrink-0 w-[82vw] max-w-[330px] sm:w-[320px] rounded-2xl border border-black/10 bg-white overflow-hidden shadow-[0_8px_24px_rgba(20,20,19,0.06)] flex flex-col"
+              style={{
+                backgroundColor: 'var(--glass)',
+                borderColor: 'var(--glass-border)',
+                boxShadow: 'var(--card-shadow)',
+              }}
+              className="snap-start shrink-0 w-[82vw] max-w-[330px] sm:w-[320px] rounded-2xl border backdrop-blur-md overflow-hidden flex flex-col transition-colors duration-700"
             >
               {/* Product-only photo (4:3, zero UI/text/watermarks) */}
-              <div className="relative w-full aspect-[4/3] overflow-hidden bg-[#E9E4DC] shrink-0">
+              <div
+                style={{ backgroundColor: 'var(--media-tint)' }}
+                className="relative w-full aspect-[4/3] overflow-hidden shrink-0"
+              >
                 {review.photo.kind === 'photo' ? (
                   <img
                     src={review.photo.src}
@@ -328,12 +353,12 @@ export function ReviewsSection() {
                 <div className="flex items-center gap-3 min-w-0">
                   <ReviewerAvatar review={review} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-[#141413] truncate leading-tight">
+                    <p className="text-sm font-bold text-[var(--ink)] truncate leading-tight transition-colors duration-700">
                       {review.name}
                     </p>
                     <div className="flex items-center gap-1.5 mt-1">
                       <span
-                        className="inline-flex items-center gap-0.5 text-[#D99B3D]"
+                        className="inline-flex items-center gap-0.5"
                         aria-label={`${review.rating} од`}
                       >
                         {Array.from({ length: 5 }).map((_, i) => (
@@ -341,20 +366,20 @@ export function ReviewsSection() {
                             key={i}
                             className={`h-3.5 w-3.5 ${
                               i < review.rating
-                                ? 'fill-current text-[#D99B3D]'
-                                : 'text-[#D6D2CA]'
+                                ? 'fill-current text-[var(--star-filled)]'
+                                : 'text-[var(--star-empty)]'
                             }`}
                           />
                         ))}
                       </span>
-                      <span className="text-[11px] font-medium text-[#7A7A75] truncate">
+                      <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate transition-colors duration-700">
                         {review.dateLabel}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-[13.5px] leading-relaxed text-[#383835]">
+                <p className="text-[13.5px] leading-relaxed text-[var(--ink-soft)] transition-colors duration-700">
                   {review.comment}
                 </p>
               </div>

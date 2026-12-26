@@ -116,11 +116,18 @@ const FEATURE_CARDS: FeatureCard[] = [
 
 function TypesCollage() {
   return (
-    <div className="grid grid-cols-2 gap-2.5 p-3 sm:p-4 bg-[#EAE6DE] w-full h-full">
+    <div
+      style={{ backgroundColor: 'var(--media-tint)' }}
+      className="grid grid-cols-2 gap-2.5 p-3 sm:p-4 w-full h-full"
+    >
       {FRAME_PRODUCTS.map((frame) => (
         <div
           key={frame.id}
-          className="relative rounded-xl overflow-hidden bg-white shadow-sm flex flex-col justify-between"
+          style={{
+            backgroundColor: 'var(--glass)',
+            borderColor: 'var(--glass-border)',
+          }}
+          className="relative rounded-xl border overflow-hidden shadow-sm flex flex-col justify-between"
         >
           <img
             src={frame.imageUrl}
@@ -154,7 +161,10 @@ function BackingShowcase() {
     },
   ];
   return (
-    <div className="w-full h-full min-h-[240px] sm:min-h-[280px] bg-[#ECE8E0] p-4 sm:p-6 flex items-center justify-center">
+    <div
+      style={{ backgroundColor: 'var(--media-tint)' }}
+      className="w-full h-full min-h-[240px] sm:min-h-[280px] p-4 sm:p-6 flex items-center justify-center"
+    >
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 w-full max-w-[440px]">
         {swatches.map((sw, idx) => (
           <div
@@ -190,9 +200,9 @@ export function ProductDetailsSection() {
   return (
     <section
       id="details"
-      className="w-full bg-[#F2EFE9] text-[#141413] py-16 sm:py-24 border-t border-[#141413]/8 overflow-x-clip font-sans"
+      className="w-full bg-transparent text-[var(--ink)] py-12 sm:py-20 overflow-x-clip font-sans transition-colors duration-700"
     >
-      <div className="w-full max-w-[1060px] mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
+      <div className="w-full max-w-[1060px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-14">
         {/* Editorial Section Heading */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -201,13 +211,13 @@ export function ProductDetailsSection() {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           className="max-w-2xl space-y-2.5"
         >
-          <p className="text-xs font-semibold text-[#912822]">
+          <p className="text-xs font-semibold text-[var(--accent-price)] transition-colors duration-700">
             Бүтээгдэхүүний дэлгэрэнгүй
           </p>
-          <h2 className="font-display font-bold text-[clamp(2rem,4.5vw,3rem)] leading-[1.06] text-[#141413] text-balance">
+          <h2 className="font-display font-bold text-[clamp(2rem,4.5vw,3rem)] leading-[1.06] text-[var(--ink)] text-balance transition-colors duration-700">
             Дэлгэрэнгүй мэдээлэл
           </h2>
-          <p className="text-sm sm:text-base text-[#4F4D47] leading-relaxed max-w-[60ch]">
+          <p className="text-sm sm:text-base text-[var(--ink-soft)] leading-relaxed max-w-[60ch] transition-colors duration-700">
             Эргэдэг дулаан гэрэлтэй, NFC технологи бүхий модон винил дууны жаазны онцлог бүрийг нэг бүрчлэн танилцуулж байна.
           </p>
         </motion.div>
@@ -227,11 +237,17 @@ export function ProductDetailsSection() {
                   delay: 0.04,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className="group rounded-[24px] bg-white shadow-[0_14px_38px_rgba(20,20,19,0.06)] hover:shadow-[0_22px_54px_rgba(20,20,19,0.11)] transition-shadow duration-300 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
+                style={{
+                  backgroundColor: 'var(--glass)',
+                  borderColor: 'var(--glass-border)',
+                  boxShadow: 'var(--card-shadow)',
+                }}
+                className="group rounded-[24px] border backdrop-blur-md transition-all duration-700 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
               >
                 {/* Media Column */}
                 <div
-                  className={`relative overflow-hidden bg-[#ECE8E0] lg:col-span-6 aspect-[4/3] lg:aspect-auto lg:min-h-[320px] ${
+                  style={{ backgroundColor: 'var(--media-tint)' }}
+                  className={`relative overflow-hidden lg:col-span-6 aspect-[4/3] lg:aspect-auto lg:min-h-[320px] ${
                     isReversed ? 'lg:order-2' : 'lg:order-1'
                   }`}
                 >
@@ -258,19 +274,19 @@ export function ProductDetailsSection() {
                     isReversed ? 'lg:order-1' : 'lg:order-2'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#525250]">
-                    <span className="font-mono font-semibold text-[#912822] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--ink-muted)] transition-colors duration-700">
+                    <span className="font-mono font-semibold text-[var(--accent-price)] tabular-nums">
                       {card.num}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{card.badge}</span>
                   </div>
 
-                  <h3 className="font-display font-bold text-[clamp(1.45rem,2.6vw,2rem)] leading-[1.14] text-[#141413] text-balance">
+                  <h3 className="font-display font-bold text-[clamp(1.45rem,2.6vw,2rem)] leading-[1.14] text-[var(--ink)] text-balance transition-colors duration-700">
                     {card.title}
                   </h3>
 
-                  <p className="text-sm sm:text-[15.5px] leading-[1.68] text-[#454542] max-w-[46ch]">
+                  <p className="text-sm sm:text-[15.5px] leading-[1.68] text-[var(--ink-soft)] max-w-[46ch] transition-colors duration-700">
                     {card.description}
                   </p>
                 </div>
@@ -285,17 +301,22 @@ export function ProductDetailsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-2xl bg-[#141413] text-[#F2EFE9] px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{
+            backgroundColor: 'var(--glass-strong)',
+            borderColor: 'var(--glass-border)',
+            boxShadow: 'var(--card-shadow)',
+          }}
+          className="rounded-2xl border backdrop-blur-md text-[var(--ink)] px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-700"
         >
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#E8B364]">Захиалгын тэмдэглэл</p>
-            <p className="text-sm sm:text-[15px] leading-relaxed text-[#F2EFE9]/92">
+            <p className="text-xs font-semibold text-[var(--accent-price)]">Захиалгын тэмдэглэл</p>
+            <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--ink-soft)]">
               Бэлэн бүтээгдэхүүн илгээгдэх ба дуу, зураг, арын дэвсгэрийг захиалгаар өөрчлөх боломжтой.
             </p>
           </div>
           <a
             href="#product"
-            className="inline-flex items-center justify-center rounded-full bg-[#912822] hover:bg-[#a9322b] text-[#F2EFE9] px-6 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center rounded-full bg-[#912822] hover:bg-[#a9322b] text-white px-6 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 shadow-sm"
           >
             Загвар сонгох
           </a>

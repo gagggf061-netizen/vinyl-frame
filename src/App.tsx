@@ -5,6 +5,8 @@ import { DEFAULT_FRAME_BACKGROUND, sanitizeFrameBackground } from './data/frameB
 import { FrameMaterialId, FrameVersionId } from './data/frameVersions';
 import { AppView, DiscAssignments, FrameBackgroundState, Song } from './types';
 import { GlobalPlayerProvider } from './context/GlobalPlayerContext';
+import { ArtworkThemeProvider, useArtworkTheme } from './context/ArtworkThemeContext';
+import { ContinuousSongBackdrop } from './components/ContinuousSongBackdrop';
 import { HeroSection } from './components/HeroSection';
 import { FrameShowcaseMain } from './components/FrameShowcaseMain';
 import { SongPickerWindow } from './components/SongPickerWindow';
@@ -164,6 +166,7 @@ function loadSavedFrameBackground(): FrameBackgroundState {
 }
 
 function AppShell() {
+  const { theme } = useArtworkTheme();
   const [activeView, setActiveView] = useState<AppView>(() => loadActiveView());
   const [selectedFrameId, setSelectedFrameId] = useState<string>(() => loadSelectedFrameId());
   const [selectedVersion, setSelectedVersion] = useState<FrameVersionId>(() => {
@@ -333,122 +336,134 @@ function AppShell() {
     }
   }, [assignmentsByFrame]);
 
+  const isMainView = activeView === 'main';
+
   return (
     <MotionConfig reducedMotion="user">
-      <AnimatePresence mode="wait">
-        {activeView === 'songs' ? (
-          <motion.div
-            key="songs"
-            initial={{ opacity: 0, y: 14, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.99 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full"
-          >
-            <SongPickerWindow
-              selectedFrame={selectedFrame}
-              onSelectFrame={handleSelectFrame}
-              assignments={currentAssignments}
-              onUpdateAssignments={handleUpdateCurrentAssignments}
-              uploadedCoverUrl={uploadedCoverUrl}
-              onUploadCoverUrl={handleUploadCoverUrl}
-              frameBackground={frameBackground}
-              onChangeFrameBackground={handleChangeFrameBackground}
-              cleanView={cleanView}
-              onToggleCleanView={() => setCleanView((v) => !v)}
-              onSetCleanView={setCleanView}
-              onBack={() => navigateTo('main')}
-            />
-          </motion.div>
-        ) : activeView === 'order' ? (
-          <motion.div
-            key="order"
-            initial={{ opacity: 0, y: 14, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.99 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full"
-          >
-            <OrderWindow
-              selectedFrame={selectedFrame}
-              selectedVersion={selectedVersion}
-              selectedMaterial={selectedMaterial}
-              assignments={currentAssignments}
-              uploadedCoverUrl={uploadedCoverUrl}
-              frameBackground={frameBackground}
-              onBack={() => navigateTo('main')}
-              onOpenSongs={() => navigateTo('songs')}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="main"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10, scale: 0.99 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="min-h-screen w-full bg-[#F2EFE9] text-[#141413] overflow-x-clip flex flex-col"
-          >
-            <main className="flex-1 w-full">
-              <HeroSection
-                onScrollToProduct={scrollToProduct}
-                onOpenCustomizer={() => navigateTo('songs')}
-              />
+      {/* Viewport-fixed continuous artwork background (outside any transformed motion wrapper) */}
+      <ContinuousSongBackdrop active={isMainView} />
 
-              <FrameShowcaseMain
+      <div
+        style={isMainView ? theme.cssVars : undefined}
+        className="relative z-10 min-h-screen w-full"
+      >
+        <AnimatePresence mode="wait">
+          {activeView === 'songs' ? (
+            <motion.div
+              key="songs"
+              initial={{ opacity: 0, y: 14, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.99 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full"
+            >
+              <SongPickerWindow
+                selectedFrame={selectedFrame}
+                onSelectFrame={handleSelectFrame}
+                assignments={currentAssignments}
+                onUpdateAssignments={handleUpdateCurrentAssignments}
+                uploadedCoverUrl={uploadedCoverUrl}
+                onUploadCoverUrl={handleUploadCoverUrl}
+                frameBackground={frameBackground}
+                onChangeFrameBackground={handleChangeFrameBackground}
+                cleanView={cleanView}
+                onToggleCleanView={() => setCleanView((v) => !v)}
+                onSetCleanView={setCleanView}
+                onBack={() => navigateTo('main')}
+              />
+            </motion.div>
+          ) : activeView === 'order' ? (
+            <motion.div
+              key="order"
+              initial={{ opacity: 0, y: 14, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.99 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full"
+            >
+              <OrderWindow
                 selectedFrame={selectedFrame}
                 selectedVersion={selectedVersion}
-                onSelectVersion={handleSelectVersion}
                 selectedMaterial={selectedMaterial}
-                onSelectMaterial={handleSelectMaterial}
                 assignments={currentAssignments}
                 uploadedCoverUrl={uploadedCoverUrl}
                 frameBackground={frameBackground}
-                onOpenSongsWindow={() => navigateTo('songs')}
-                onOpenOrderWindow={() => navigateTo('order')}
+                onBack={() => navigateTo('main')}
+                onOpenSongs={() => navigateTo('songs')}
               />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="main"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10, scale: 0.99 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="min-h-screen w-full bg-transparent text-[var(--ink)] overflow-x-clip flex flex-col transition-colors duration-700"
+            >
+              <main className="flex-1 w-full bg-transparent">
+                <HeroSection
+                  onScrollToProduct={scrollToProduct}
+                  onOpenCustomizer={() => navigateTo('songs')}
+                />
 
-              <ReviewsSection />
+                <FrameShowcaseMain
+                  selectedFrame={selectedFrame}
+                  selectedVersion={selectedVersion}
+                  onSelectVersion={handleSelectVersion}
+                  selectedMaterial={selectedMaterial}
+                  onSelectMaterial={handleSelectMaterial}
+                  assignments={currentAssignments}
+                  uploadedCoverUrl={uploadedCoverUrl}
+                  frameBackground={frameBackground}
+                  onOpenSongsWindow={() => navigateTo('songs')}
+                  onOpenOrderWindow={() => navigateTo('order')}
+                />
 
-              <ProductDetailsSection />
+                <ReviewsSection />
 
-              <HowItWorksSection />
-            </main>
+                <ProductDetailsSection />
 
-            {/* Quiet Footer with safe clearance for BottomMiniPlayer */}
-            <footer className="w-full bg-[#121316] text-[#C8C3BA] pt-10 pb-28 sm:pt-12 sm:pb-28 border-t border-white/8">
-              <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-                <div>
-                  <p className="font-display text-xl font-bold tracking-[0.04em] text-[#F2EFE9]">
-                    VINYL FRAME
-                  </p>
-                  <p className="text-xs text-[#9C978E] mt-1">
-                    6 · 9 · 12 · 16 дисктэй NFC винил дууны жааз
-                  </p>
+                <HowItWorksSection />
+              </main>
+
+              {/* Quiet Footer flowing on the same continuous artwork surface */}
+              <footer className="w-full bg-transparent text-[var(--ink-soft)] pt-10 pb-28 sm:pt-12 sm:pb-28 border-t border-[var(--divider)] transition-colors duration-700">
+                <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                  <div>
+                    <p className="font-display text-xl font-bold tracking-[0.04em] text-[var(--ink)]">
+                      VINYL FRAME
+                    </p>
+                    <p className="text-xs text-[var(--ink-muted)] mt-1">
+                      6 · 9 · 12 · 16 дисктэй NFC винил дууны жааз
+                    </p>
+                  </div>
+
+                  <nav className="flex flex-wrap items-center gap-6 text-xs font-medium">
+                    <a href="#product" className="hover:text-[var(--ink)] transition-colors">
+                      Жаазны төрлүүд
+                    </a>
+                    <a href="#reviews" className="hover:text-[var(--ink)] transition-colors">
+                      Сэтгэгдэл
+                    </a>
+                    <a href="#details" className="hover:text-[var(--ink)] transition-colors">
+                      Дэлгэрэнгүй мэдээлэл
+                    </a>
+                    <a href="#how-it-works" className="hover:text-[var(--ink)] transition-colors">
+                      Хэрхэн ажилладаг
+                    </a>
+                  </nav>
                 </div>
+              </footer>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-                <nav className="flex flex-wrap items-center gap-6 text-xs font-medium">
-                  <a href="#product" className="hover:text-[#F2EFE9] transition-colors">
-                    Жаазны төрлүүд
-                  </a>
-                  <a href="#reviews" className="hover:text-[#F2EFE9] transition-colors">
-                    Сэтгэгдэл
-                  </a>
-                  <a href="#details" className="hover:text-[#F2EFE9] transition-colors">
-                    Дэлгэрэнгүй мэдээлэл
-                  </a>
-                  <a href="#how-it-works" className="hover:text-[#F2EFE9] transition-colors">
-                    Хэрхэн ажилладаг
-                  </a>
-                </nav>
-              </div>
-            </footer>
-          </motion.div>
+        {/* Fixed Bottom Sticky Mini Player shared across Main & Song Window */}
+        {(activeView === 'main' || activeView === 'songs') && (
+          <BottomMiniPlayer adaptiveTheme={isMainView} />
         )}
-      </AnimatePresence>
-
-      {/* Fixed Bottom Sticky Mini Player shared across Main & Song Window */}
-      {(activeView === 'main' || activeView === 'songs') && <BottomMiniPlayer />}
+      </div>
     </MotionConfig>
   );
 }
@@ -456,7 +471,9 @@ function AppShell() {
 export default function App() {
   return (
     <GlobalPlayerProvider>
-      <AppShell />
+      <ArtworkThemeProvider>
+        <AppShell />
+      </ArtworkThemeProvider>
     </GlobalPlayerProvider>
   );
 }
