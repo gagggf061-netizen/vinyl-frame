@@ -10,6 +10,7 @@ import { FrameShowcaseMain } from './components/FrameShowcaseMain';
 import { SongPickerWindow } from './components/SongPickerWindow';
 import { OrderWindow } from './components/OrderWindow';
 import { ProductDetailsSection } from './components/ProductDetailsSection';
+import { ReviewsSection } from './components/ReviewsSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
 import { BottomMiniPlayer } from './components/BottomMiniPlayer';
 
@@ -413,6 +414,8 @@ function AppShell() {
                 onOpenOrderWindow={() => navigateTo('order')}
               />
 
+              <ReviewsSection />
+
               <ProductDetailsSection />
 
               <HowItWorksSection />
@@ -433,6 +436,9 @@ function AppShell() {
                 <nav className="flex flex-wrap items-center gap-6 text-xs font-medium">
                   <a href="#product" className="hover:text-[#F2EFE9] transition-colors">
                     Жаазны төрлүүд
+                  </a>
+                  <a href="#reviews" className="hover:text-[#F2EFE9] transition-colors">
+                    Сэтгэгдэл
                   </a>
                   <a href="#details" className="hover:text-[#F2EFE9] transition-colors">
                     Дэлгэрэнгүй мэдээлэл
