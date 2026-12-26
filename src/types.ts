@@ -65,6 +65,13 @@ export interface FrameBackgroundState {
   customImageUrl: string | null;
 }
 
+export interface FrameImageCrop {
+  left: number;   // % of original image width trimmed from left
+  right: number;  // % of original image width trimmed from right
+  top: number;    // % of original image height trimmed from top
+  bottom: number; // % of original image height trimmed from bottom
+}
+
 export interface FrameProduct {
   id: string;
   name: string;
@@ -72,6 +79,7 @@ export interface FrameProduct {
   discCount: 6 | 9 | 12 | 16;
   imageUrl: string;
   aspectRatioCss: string;
+  imageCrop: FrameImageCrop;
   innerMatte: FrameInnerRect;
   bigDisc: DiscHotspot;
   smallDiscs: DiscHotspot[];

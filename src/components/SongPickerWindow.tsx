@@ -1,15 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ImagePlus, Play, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
-import {
-  buildWaveform,
-  UNIFIED_FRAME_ASPECT_RATIO,
-  UNIFIED_FRAME_OUTER_CLASS,
-} from '../data/catalog';
+import { buildWaveform, UNIFIED_FRAME_OUTER_CLASS } from '../data/catalog';
 import { GENRE_ORDER, MONGOLIAN_TRACKS } from '../data/mongolianTracks';
 import type { DiscAssignments, FrameBackgroundState, FrameProduct, Song } from '../types';
 import { FrameBackgroundPicker } from './FrameBackgroundPicker';
-import { FrameInnerBackgroundLayer } from './FrameInnerBackgroundLayer';
+import { FramePhotoStage } from './FramePhotoStage';
 import { AssignedDiscArtwork, BlankVinylDisc, VinylDiscPreview } from './VinylDiscPreview';
 import { CustomLabelData, VinylLabelEditorModal } from './VinylLabelEditorModal';
 
@@ -886,24 +882,16 @@ export function SongPickerWindow({
               }}
             />
 
-            <div
-              ref={frameBoxRef}
-              style={{ aspectRatio: UNIFIED_FRAME_ASPECT_RATIO }}
-              className={`relative z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none transition-shadow duration-500 ${
+            <FramePhotoStage
+              outerRef={frameBoxRef}
+              frame={selectedFrame}
+              frameBackground={frameBackground}
+              className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none transition-shadow duration-500 ${
                 isPlayingNow
                   ? 'shadow-[0_0_28px_rgba(255,180,76,0.72),0_18px_46px_rgba(0,0,0,0.28)]'
                   : 'shadow-[0_18px_42px_rgba(0,0,0,0.2)]'
               } ${activeDrag || placingSong ? 'ring-2 ring-[#912822]/55' : ''}`}
             >
-              <img
-                src={selectedFrame.imageUrl}
-                alt={selectedFrame.name}
-                draggable={false}
-                className="w-full h-full object-fill block pointer-events-none"
-              />
-
-              {/* Inner backing behind all discs */}
-              <FrameInnerBackgroundLayer frame={selectedFrame} background={frameBackground} />
 
               {/* Big spinning vinyl disc (spins honestly while playing) */}
               <div
@@ -1008,7 +996,7 @@ export function SongPickerWindow({
                   </div>
                 );
               })}
-            </div>
+            </FramePhotoStage>
           </div>
 
           {placingSong ? (

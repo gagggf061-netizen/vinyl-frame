@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Artist, FrameProduct, Playlist, Song } from '../types';
 
 export const BLUE_VINYL_DISC_URL = '/assets/aistudio/1000101726_1_c666_657718a1.jpg';
@@ -32,6 +33,40 @@ export const UNIFIED_FRAME_ASPECT_RATIO = '773 / 565';
 export const UNIFIED_FRAME_ASPECT_CLASS = 'aspect-[773/565]';
 export const UNIFIED_FRAME_OUTER_CLASS = 'w-full max-w-[732px] mx-auto';
 
+/**
+ * Computes the positioned inner-layer box inside an overflow-hidden fixed frame box
+ * so the trimmed photo region [left..100-right] x [top..100-bottom] fills 100% of
+ * the outer box while keeping photo, backing mask, and all disc slots in one shared
+ * coordinate system (zero alignment drift).
+ */
+export function getFrameCroppedLayerStyle(frame: FrameProduct): CSSProperties {
+  const { left, right, top, bottom } = frame.imageCrop;
+  const visibleW = 100 - left - right;
+  const visibleH = 100 - top - bottom;
+  return {
+    left: `${(-left / visibleW) * 100}%`,
+    top: `${(-top / visibleH) * 100}%`,
+    width: `${(100 / visibleW) * 100}%`,
+    height: `${(100 / visibleH) * 100}%`,
+  };
+}
+
+/**
+ * Effective screen-space aspect ratio (w/h) of the shared inner layer so SVG mask
+ * circle cutouts remain true circles matching CSS aspect-square disc overlays.
+ */
+export function getFrameEffectiveInnerAspect(frame: FrameProduct): { w: number; h: number } {
+  const [rw, rh] = UNIFIED_FRAME_ASPECT_RATIO.split('/').map((s) => Number(s.trim()));
+  const outerW = Number.isFinite(rw) && rw > 0 ? rw : 773;
+  const outerH = Number.isFinite(rh) && rh > 0 ? rh : 565;
+  const visibleW = 100 - frame.imageCrop.left - frame.imageCrop.right;
+  const visibleH = 100 - frame.imageCrop.top - frame.imageCrop.bottom;
+  return {
+    w: outerW * (100 / visibleW),
+    h: outerH * (100 / visibleH),
+  };
+}
+
 export const FRAME_PRODUCTS: FrameProduct[] = [
   {
     id: 'frame-blue-6',
@@ -40,6 +75,8 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     discCount: 6,
     imageUrl: '/assets/aistudio/frame-blue-6discs-tight_45a59c6f.jpg',
     aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
+    // 737x543 baked-in white border (L=3-4px, R=4px, T=5-6px, B=6-8px); crop L=6, R=6, T=8, B=9
+    imageCrop: { left: 0.814, right: 0.814, top: 1.473, bottom: 1.657 },
     innerMatte: { left: 5.56, top: 7.18, right: 5.29, bottom: 7.55 },
     bigDisc: { cx: 26.12, cy: 50.0, width: 33.24 },
     smallDiscs: [
@@ -69,6 +106,8 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     discCount: 9,
     imageUrl: '/assets/aistudio/frame-9-tight.jpg',
     aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
+    // 908x654 bright edge (L=1-4px, R=0-1px, T=1px, B=0px); crop L=4, R=1, T=2, B=0
+    imageCrop: { left: 0.441, right: 0.11, top: 0.306, bottom: 0 },
     innerMatte: { left: 5.07, top: 7.03, right: 4.63, bottom: 5.96 },
     bigDisc: { cx: 22.47, cy: 51.83, width: 33.48 },
     smallDiscs: [
@@ -101,6 +140,8 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     discCount: 12,
     imageUrl: '/assets/aistudio/frame-12-tight.jpg',
     aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
+    // 772x564 slight light bevel (L=1px, T=1px, R=0px, B=0px); crop L=2, R=0, T=2, B=0
+    imageCrop: { left: 0.259, right: 0, top: 0.355, bottom: 0 },
     innerMatte: { left: 3.63, top: 5.5, right: 3.24, bottom: 4.43 },
     bigDisc: { cx: 25.49, cy: 49.91, width: 32.09 },
     smallDiscs: [
@@ -136,6 +177,8 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     discCount: 16,
     imageUrl: '/assets/aistudio/frame-16-tight.jpg',
     aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
+    // 772x564 slight light bevel (L=1px, T=1px, R=0px, B=0px); crop L=2, R=0, T=2, B=0
+    imageCrop: { left: 0.259, right: 0, top: 0.355, bottom: 0 },
     innerMatte: { left: 3.63, top: 5.32, right: 3.24, bottom: 4.43 },
     bigDisc: { cx: 24.83, cy: 29.2, width: 24.06 },
     smallDiscs: [

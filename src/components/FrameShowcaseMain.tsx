@@ -4,7 +4,6 @@ import { AlertCircle, Music, ShoppingBag } from 'lucide-react';
 import {
   BLUE_VINYL_DISC_URL,
   FRAME_PRODUCTS,
-  UNIFIED_FRAME_ASPECT_RATIO,
   UNIFIED_FRAME_OUTER_CLASS,
 } from '../data/catalog';
 import {
@@ -18,7 +17,7 @@ import {
   isBluetoothAvailable,
 } from '../data/frameVersions';
 import { DiscAssignments, FrameBackgroundState, FrameProduct } from '../types';
-import { FrameInnerBackgroundLayer } from './FrameInnerBackgroundLayer';
+import { FramePhotoStage } from './FramePhotoStage';
 import { AssignedDiscArtwork, BlankVinylDisc } from './VinylDiscPreview';
 
 interface FrameShowcaseMainProps {
@@ -146,19 +145,11 @@ export function FrameShowcaseMain({
             }}
           />
 
-          <div
-            style={{ aspectRatio: UNIFIED_FRAME_ASPECT_RATIO }}
-            className={`relative z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.008]`}
+          <FramePhotoStage
+            frame={selectedFrame}
+            frameBackground={frameBackground}
+            className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.008]`}
           >
-            <img
-              src={selectedFrame.imageUrl}
-              alt={selectedFrame.name}
-              draggable={false}
-              className="w-full h-full object-fill block pointer-events-none"
-            />
-
-            {/* Reflect inner backing chosen inside the song window */}
-            <FrameInnerBackgroundLayer frame={selectedFrame} background={frameBackground} />
 
             {/* Big disc visual overlay */}
             <div
@@ -199,7 +190,7 @@ export function FrameShowcaseMain({
                 </div>
               );
             })}
-          </div>
+          </FramePhotoStage>
         </motion.button>
 
         {/* (b) SINGLE CLEAN TOTAL PRICE (no breakdown lines) */}

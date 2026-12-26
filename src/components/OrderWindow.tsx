@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, Check, Copy, Loader2, Music } from 'lucide-react';
-import { BLUE_VINYL_DISC_URL, UNIFIED_FRAME_ASPECT_RATIO } from '../data/catalog';
+import { BLUE_VINYL_DISC_URL } from '../data/catalog';
 import { getFrameBackgroundLabel, getFrameBackgroundStyle } from '../data/frameBackgrounds';
 import {
   calculateFramePrice,
@@ -11,7 +11,7 @@ import {
   getVersionInfo,
 } from '../data/frameVersions';
 import { DiscAssignments, FrameBackgroundState, FrameProduct, Song } from '../types';
-import { FrameInnerBackgroundLayer } from './FrameInnerBackgroundLayer';
+import { FramePhotoStage } from './FramePhotoStage';
 import { AssignedDiscArtwork, BlankVinylDisc } from './VinylDiscPreview';
 
 const ORDER_DRAFT_KEY = 'vinyl_frame_order_draft_v1';
@@ -311,16 +311,11 @@ export function OrderWindow({
         {/* Chosen frame + version + material + backing + songs summary */}
         <div className="rounded-2xl border border-black/10 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
           <div className="flex items-start gap-4">
-            <div
-              style={{ aspectRatio: UNIFIED_FRAME_ASPECT_RATIO }}
-              className="relative w-28 sm:w-32 shrink-0 overflow-hidden shadow-md bg-[#EAEAE7]"
+            <FramePhotoStage
+              frame={selectedFrame}
+              frameBackground={frameBackground}
+              className="w-28 sm:w-32 shrink-0 shadow-md"
             >
-              <img
-                src={selectedFrame.imageUrl}
-                alt={selectedFrame.name}
-                className="w-full h-full object-fill block"
-              />
-              <FrameInnerBackgroundLayer frame={selectedFrame} background={frameBackground} />
 
               {/* Big disc overlay */}
               <div
@@ -360,7 +355,7 @@ export function OrderWindow({
                   </div>
                 );
               })}
-            </div>
+            </FramePhotoStage>
 
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-xs font-semibold text-[#912822]">Сонгосон жааз</p>

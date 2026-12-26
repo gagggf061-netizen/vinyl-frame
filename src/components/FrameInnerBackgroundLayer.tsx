@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { UNIFIED_FRAME_ASPECT_RATIO } from '../data/catalog';
+import { getFrameEffectiveInnerAspect } from '../data/catalog';
 import { getFrameBackgroundStyle, isWhiteBackground } from '../data/frameBackgrounds';
 import type { FrameBackgroundState, FrameProduct } from '../types';
 
@@ -21,9 +21,7 @@ export function FrameInnerBackgroundLayer({
   const active = !isWhiteBackground(background);
 
   const maskDataUrl = useMemo(() => {
-    const parts = UNIFIED_FRAME_ASPECT_RATIO.split('/').map((s) => Number(s.trim()));
-    const w = parts.length === 2 && Number.isFinite(parts[0]) && parts[0] > 0 ? parts[0] : 773;
-    const h = parts.length === 2 && Number.isFinite(parts[1]) && parts[1] > 0 ? parts[1] : 565;
+    const { w, h } = getFrameEffectiveInnerAspect(frame);
 
     const { left, top, right, bottom } = frame.innerMatte;
     const ix = (left / 100) * w;
@@ -43,7 +41,7 @@ export function FrameInnerBackgroundLayer({
 
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}' preserveAspectRatio='none'><rect width='${w}' height='${h}' fill='black'/><rect x='${ix.toFixed(2)}' y='${iy.toFixed(2)}' width='${iw.toFixed(2)}' height='${ih.toFixed(2)}' fill='white'/>${circles}</svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-  }, [frame.bigDisc, frame.innerMatte, frame.smallDiscs]);
+  }, [frame]);
 
   if (!active) return null;
 
