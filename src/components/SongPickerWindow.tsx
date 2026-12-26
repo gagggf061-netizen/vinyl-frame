@@ -834,7 +834,7 @@ export function SongPickerWindow({
   return (
     <div
       onClick={handleWindowClick}
-      className="min-h-[100svh] w-full bg-[#F2EFE9] text-[#141413] font-sans overflow-x-clip flex flex-col pb-32"
+      className="min-h-[100svh] w-full bg-transparent text-[var(--ink)] font-sans overflow-x-clip flex flex-col pb-32 transition-colors duration-700"
     >
       {/* Hidden multi-MP3 input */}
       <input
@@ -867,28 +867,41 @@ export function SongPickerWindow({
         </div>
       )}
 
-      {/* Minimal Cream Top Bar (icon-only back affordance) */}
-      <header className="sticky top-0 z-30 w-full bg-[#F2EFE9]/95 backdrop-blur-sm border-b border-black/10">
+      {/* Glass Top Bar seamlessly over the same continuous artwork backdrop */}
+      <header
+        style={{ backgroundColor: 'var(--glass)' }}
+        className="sticky top-0 z-30 w-full backdrop-blur-xl border-b border-[var(--divider)] transition-colors duration-700"
+      >
         <div className="max-w-[780px] mx-auto px-4 sm:px-6 h-13 flex items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onBack}
             aria-label="Буцах"
-            className="h-9 w-9 rounded-full border border-black/18 bg-white text-[#141413] hover:border-[#912822] hover:text-[#912822] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            style={{
+              backgroundColor: 'var(--glass-strong)',
+              borderColor: 'var(--glass-border)',
+            }}
+            className="h-9 w-9 rounded-full border text-[var(--ink)] hover:opacity-85 flex items-center justify-center transition-all cursor-pointer shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
 
           <div className="min-w-0 text-center">
-            <p className="text-sm sm:text-base font-bold text-[#141413] truncate leading-tight">
+            <p className="text-sm sm:text-base font-bold text-[var(--ink)] truncate leading-tight transition-colors duration-700">
               {selectedFrame.shortName}
             </p>
-            <p className="text-[11px] font-medium text-[#6B6B68] tabular-nums leading-tight">
+            <p className="text-[11px] font-medium text-[var(--ink-muted)] tabular-nums leading-tight transition-colors duration-700">
               Нийт {CATALOG_TOTAL_COUNT} дуу
             </p>
           </div>
 
-          <span className="tabular-nums text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-black/15 text-[#141413] shrink-0">
+          <span
+            style={{
+              backgroundColor: 'var(--glass-strong)',
+              borderColor: 'var(--glass-border)',
+            }}
+            className="tabular-nums text-xs font-bold px-2.5 py-1 rounded-full border text-[var(--ink)] shrink-0 transition-colors duration-700"
+          >
             {assignedCount}/{selectedFrame.discCount}
           </span>
         </div>
@@ -1035,16 +1048,25 @@ export function SongPickerWindow({
             <div
               role="alertdialog"
               aria-label="Дуу устгах баталгаажуулалт"
-              className="rounded-2xl border border-[#912822]/30 bg-white px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2.5"
+              style={{
+                backgroundColor: 'var(--glass-strong)',
+                borderColor: 'var(--glass-border-strong)',
+                boxShadow: 'var(--card-shadow)',
+              }}
+              className="rounded-2xl border backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
             >
-              <p className="text-xs sm:text-sm font-semibold text-[#141413] min-w-0 flex-1">
+              <p className="text-xs sm:text-sm font-semibold text-[var(--ink)] min-w-0 flex-1">
                 “{assignments[pendingRemoveSlot]!.title}” дууг жаазнаас устгах уу?
               </p>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setPendingRemoveSlot(null)}
-                  className="rounded-full border border-black/18 bg-[#F4F3EF] px-3.5 py-1.5 text-xs font-bold text-[#141413] hover:bg-[#E8E6E0] cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--glass)',
+                    borderColor: 'var(--glass-border)',
+                  }}
+                  className="rounded-full border px-3.5 py-1.5 text-xs font-bold text-[var(--ink)] hover:opacity-85 cursor-pointer"
                 >
                   Болих
                 </button>
@@ -1058,11 +1080,18 @@ export function SongPickerWindow({
               </div>
             </div>
           ) : placingSong ? (
-            <div className="rounded-2xl border border-[#912822]/35 bg-[#912822]/10 px-3.5 py-2 text-center text-xs sm:text-sm font-bold text-[#912822]">
+            <div
+              style={{
+                backgroundColor: 'var(--accent-soft-bg)',
+                borderColor: 'var(--glass-border)',
+                color: 'var(--accent-soft-text)',
+              }}
+              className="rounded-2xl border backdrop-blur-md px-3.5 py-2 text-center text-xs sm:text-sm font-bold"
+            >
               “{placingSong.title}” — гэрэлтсэн хоосон диск дээр дарж байрлуулна уу
             </div>
           ) : (
-            <p className="text-center text-xs text-[#525250]">
+            <p className="text-center text-xs text-[var(--ink-soft)] transition-colors duration-700">
               {cleanView
                 ? 'Цэвэр харах горим асаалттай — жижиг дискнүүд нуугдсан'
                 : 'Дискээ чирж оруулна · Диск дээр дарж устгана'}
@@ -1070,11 +1099,24 @@ export function SongPickerWindow({
           )}
 
           {/* Clean View toggle + Synced 6 / 9 / 12 / 16 Disc Count Selector */}
-          <div className="rounded-2xl border border-black/10 bg-white p-3 sm:p-3.5 flex flex-col gap-3 shadow-xs">
+          <div
+            style={{
+              backgroundColor: 'var(--glass)',
+              borderColor: 'var(--glass-border)',
+              boxShadow: 'var(--card-shadow)',
+            }}
+            className="rounded-2xl border backdrop-blur-md p-3 sm:p-3.5 flex flex-col gap-3 transition-colors duration-700"
+          >
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-[#525250]">Дискний тоо</span>
-                <span className="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full bg-[#F4F3EF] text-[#912822]">
+                <span className="text-xs font-bold text-[var(--ink-soft)]">Дискний тоо</span>
+                <span
+                  style={{
+                    backgroundColor: 'var(--accent-soft-bg)',
+                    color: 'var(--accent-soft-text)',
+                  }}
+                  className="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full"
+                >
                   Сонгосон: {assignedCount}/{selectedFrame.discCount}
                 </span>
               </div>
@@ -1087,11 +1129,20 @@ export function SongPickerWindow({
                   onToggleCleanView();
                 }}
                 aria-pressed={cleanView}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                style={
                   cleanView
-                    ? 'bg-[#141413] text-white border-[#141413]'
-                    : 'bg-[#F7F5F0] text-[#141413] border-black/15 hover:border-[#912822] hover:text-[#912822]'
-                }`}
+                    ? {
+                        backgroundColor: 'var(--btn-active-bg)',
+                        borderColor: 'var(--btn-active-bg)',
+                        color: 'var(--btn-active-text)',
+                      }
+                    : {
+                        backgroundColor: 'var(--glass-strong)',
+                        borderColor: 'var(--glass-border)',
+                        color: 'var(--ink)',
+                      }
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap hover:opacity-90"
               >
                 {cleanView ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 <span>Цэвэр харах</span>
@@ -1107,11 +1158,20 @@ export function SongPickerWindow({
                     type="button"
                     onClick={() => onSelectFrame(frame.id)}
                     aria-pressed={active}
-                    className={`h-10 rounded-full text-sm font-bold border transition-colors cursor-pointer tabular-nums ${
+                    style={
                       active
-                        ? 'bg-[#141413] text-white border-[#141413]'
-                        : 'bg-[#FAF9F6] text-[#141413] border-black/15 hover:border-[#912822] hover:text-[#912822]'
-                    }`}
+                        ? {
+                            backgroundColor: 'var(--btn-active-bg)',
+                            borderColor: 'var(--btn-active-bg)',
+                            color: 'var(--btn-active-text)',
+                          }
+                        : {
+                            backgroundColor: 'var(--glass-strong)',
+                            borderColor: 'var(--glass-border)',
+                            color: 'var(--ink)',
+                          }
+                    }
+                    className="h-10 rounded-full text-sm font-bold border transition-all cursor-pointer tabular-nums hover:opacity-92"
                   >
                     {frame.discCount}
                   </button>
@@ -1128,25 +1188,31 @@ export function SongPickerWindow({
           frame={selectedFrame}
         />
 
-        {/* 3) SEARCH + MULTI-MP3 UPLOAD + GENRE CHIPS (placed lower right above the song list) */}
+        {/* 3) SEARCH + MULTI-MP3 UPLOAD + GENRE CHIPS */}
         <section className="space-y-2.5 pt-1">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="flex-1 min-w-0 h-11 rounded-full bg-white border border-black/14 px-3.5 flex items-center gap-2 focus-within:border-[#141413] transition-colors">
-              <Search className="h-4 w-4 text-[#6B6B68] shrink-0" />
+            <div
+              style={{
+                backgroundColor: 'var(--glass)',
+                borderColor: 'var(--glass-border)',
+              }}
+              className="flex-1 min-w-0 h-11 rounded-full border backdrop-blur-md px-3.5 flex items-center gap-2 focus-within:border-[var(--glass-border-strong)] transition-colors"
+            >
+              <Search className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Дуу, уран бүтээлч хайх (${CATALOG_TOTAL_COUNT})…`}
                 aria-label="Дуу хайх"
-                className="w-full min-w-0 bg-transparent text-sm text-[#141413] placeholder:text-[#7A7A75] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Хайлт арилгах"
-                  className="h-6 w-6 rounded-full hover:bg-black/8 flex items-center justify-center text-[#525250] cursor-pointer shrink-0"
+                  className="h-6 w-6 rounded-full hover:opacity-75 flex items-center justify-center text-[var(--ink-soft)] cursor-pointer shrink-0"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1156,14 +1222,18 @@ export function SongPickerWindow({
             <button
               type="button"
               onClick={() => mp3InputRef.current?.click()}
-              className="h-11 px-3.5 sm:px-4 rounded-full bg-[#141413] hover:bg-[#912822] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--btn-secondary-bg)',
+                color: 'var(--btn-secondary-text)',
+              }}
+              className="h-11 px-3.5 sm:px-4 rounded-full hover:bg-[#912822] hover:text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-all cursor-pointer"
             >
               <Upload className="h-4 w-4 shrink-0" />
               <span>MP3</span>
             </button>
           </div>
 
-          <div className="flex items-center justify-between px-1 text-[11px] font-medium text-[#6B6B68] tabular-nums">
+          <div className="flex items-center justify-between px-1 text-[11px] font-medium text-[var(--ink-muted)] tabular-nums transition-colors duration-700">
             <span>
               {normalizedQuery
                 ? `Хайлтын үр дүн: ${totalMatchedCount} дуу`
@@ -1173,7 +1243,7 @@ export function SongPickerWindow({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-[#912822] font-semibold hover:underline cursor-pointer"
+                className="text-[var(--accent-price)] font-semibold hover:underline cursor-pointer"
               >
                 Цэвэрлэх
               </button>
@@ -1182,7 +1252,7 @@ export function SongPickerWindow({
 
           {/* Genre quick-filter chips */}
           {!normalizedQuery && genreGroups.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll">
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar touch-pan-x">
               {['Бүгд', ...genreGroups.map((g) => g.genre)].map((label) => {
                 const active = activeGenre === label;
                 return (
@@ -1190,11 +1260,20 @@ export function SongPickerWindow({
                     key={label}
                     type="button"
                     onClick={() => setActiveGenre(label)}
-                    className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    style={
                       active
-                        ? 'bg-[#141413] border-[#141413] text-white'
-                        : 'bg-white border-black/14 text-[#454542] hover:border-[#912822] hover:text-[#912822]'
-                    }`}
+                        ? {
+                            backgroundColor: 'var(--btn-active-bg)',
+                            borderColor: 'var(--btn-active-bg)',
+                            color: 'var(--btn-active-text)',
+                          }
+                        : {
+                            backgroundColor: 'var(--glass)',
+                            borderColor: 'var(--glass-border)',
+                            color: 'var(--ink-soft)',
+                          }
+                    }
+                    className="shrink-0 rounded-full border backdrop-blur-md px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all cursor-pointer hover:opacity-92"
                   >
                     {label}
                   </button>
@@ -1204,79 +1283,103 @@ export function SongPickerWindow({
           )}
         </section>
 
-        {/* 4) UPLOADED MP3 LIST ('Миний MP3') — spacious horizontal rows */}
+        {/* 4) UPLOADED MP3 ROW ('Миний MP3') — compact sideways-scrolling disc cards */}
         {filteredMp3s.length > 0 && (
-          <section className="space-y-2.5">
+          <section className="space-y-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-[#141413]">Миний MP3</h2>
-              <span className="text-[11px] font-medium text-[#6B6B68] tabular-nums">
+              <h2 className="text-sm sm:text-base font-bold text-[var(--ink)] transition-colors duration-700">
+                Миний MP3
+              </h2>
+              <span className="text-[11px] font-medium text-[var(--ink-muted)] tabular-nums transition-colors duration-700">
                 {filteredMp3s.length} дуу
               </span>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar touch-pan-x">
               {filteredMp3s.map((song) => {
                 const isActive = isSameSong(playingSong, song);
                 const assigned = isSongAssigned(song);
                 return (
                   <article
                     key={song.id}
-                    className="w-full flex items-center gap-3 rounded-2xl border border-black/10 bg-white p-3 shadow-xs min-w-0"
+                    style={{
+                      backgroundColor:
+                        placingSong?.id === song.id ? 'var(--glass-strong)' : 'var(--glass)',
+                      borderColor:
+                        placingSong?.id === song.id
+                          ? 'var(--glass-border-strong)'
+                          : 'var(--glass-border)',
+                      boxShadow: 'var(--card-shadow)',
+                    }}
+                    className="snap-start shrink-0 w-[124px] sm:w-[138px] rounded-2xl border backdrop-blur-md p-2.5 flex flex-col items-center gap-2 text-center transition-all duration-500"
                   >
-                    <div
-                      onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
-                      className="relative w-14 h-14 shrink-0 cursor-grab active:cursor-grabbing"
-                    >
-                      <RoundSongDisc
-                        song={song}
-                        artworkUrl={resolveArtwork(song)}
-                        sizeClass="w-14 h-14"
-                        spinning={isActive && isPlayingNow}
-                        selected={assigned}
-                        active={isActive}
-                      />
+                    <div className="relative flex items-center justify-center">
+                      <div
+                        onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
+                        className="relative w-16 h-16 sm:w-[74px] sm:h-[74px] cursor-grab active:cursor-grabbing"
+                      >
+                        <RoundSongDisc
+                          song={song}
+                          artworkUrl={resolveArtwork(song)}
+                          sizeClass="w-16 h-16 sm:w-[74px] sm:h-[74px]"
+                          spinning={isActive && isPlayingNow}
+                          selected={assigned}
+                          active={isActive}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setEditingVinylSong(song)}
+                        aria-label="Зураг тохируулах"
+                        style={{
+                          backgroundColor: 'var(--glass-strong)',
+                          borderColor: 'var(--glass-border)',
+                        }}
+                        className="absolute -bottom-1 -left-1.5 h-6 w-6 rounded-full border text-[var(--ink)] flex items-center justify-center cursor-pointer shadow-xs"
+                      >
+                        <ImagePlus className="h-3 w-3" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMp3(song.id)}
+                        aria-label="Устгах"
+                        style={{
+                          backgroundColor: 'var(--glass-strong)',
+                          borderColor: 'var(--glass-border)',
+                        }}
+                        className="absolute -bottom-1 -right-1.5 h-6 w-6 rounded-full border text-[var(--ink-soft)] hover:text-[#912822] flex items-center justify-center cursor-pointer shadow-xs"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-sm font-bold text-[#141413] leading-snug line-clamp-2 break-words">
+                    <div className="w-full min-w-0 space-y-0.5">
+                      <p className="text-[12px] font-bold text-[var(--ink)] leading-tight truncate">
                         {song.title}
                       </p>
-                      <p className="text-xs font-medium text-[#6B6B68] truncate">
+                      <p className="text-[10.5px] font-medium text-[var(--ink-muted)] truncate">
                         {song.artist}
                       </p>
-                      <div className="flex items-center gap-1.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setEditingVinylSong(song)}
-                          aria-label="Зураг тохируулах"
-                          className="h-7 px-2.5 rounded-full border border-black/12 bg-[#FAF9F6] text-[11px] font-semibold text-[#525250] hover:text-[#141413] inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <ImagePlus className="h-3 w-3" />
-                          <span>Зураг</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteMp3(song.id)}
-                          aria-label="Устгах"
-                          className="h-7 w-7 rounded-full border border-black/12 bg-[#FAF9F6] hover:bg-[#FEE2E2] hover:text-[#912822] text-[#525250] flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="w-full flex items-center gap-1.5 pt-0.5">
                       <button
                         type="button"
                         onClick={() => startSongPlayback(song)}
                         aria-label={`${song.title} тоглуулах`}
-                        className={`h-9 w-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                        style={
                           isActive && isPlayingNow
-                            ? 'bg-[#912822] text-white'
-                            : 'bg-[#141413] hover:bg-[#912822] text-white'
-                        }`}
+                            ? { backgroundColor: '#912822', color: '#FFFFFF' }
+                            : {
+                                backgroundColor: 'var(--btn-secondary-bg)',
+                                color: 'var(--btn-secondary-text)',
+                              }
+                        }
+                        className="h-7 w-7 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-all hover:opacity-90"
                       >
-                        <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                        <Play className="h-3 w-3 fill-current ml-0.5" />
                       </button>
 
                       <button
@@ -1286,7 +1389,11 @@ export function SongPickerWindow({
                           e.stopPropagation();
                           beginTapToPlace(song);
                         }}
-                        className="h-9 px-3.5 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--glass-strong)',
+                          borderColor: 'var(--glass-border)',
+                        }}
+                        className="flex-1 min-w-0 h-7 px-2 rounded-full border hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[var(--ink)] text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer"
                       >
                         Сонгох
                       </button>
@@ -1298,14 +1405,20 @@ export function SongPickerWindow({
           </section>
         )}
 
-        {/* 5) ALL VERIFIED MONGOLIAN SONGS — spacious horizontal row cards scrolling vertically */}
+        {/* 5) ALL VERIFIED MONGOLIAN SONGS — horizontal sideways-scrolling rows of compact disc cards */}
         {genreGroups.length === 0 && filteredMp3s.length === 0 ? (
-          <div className="rounded-2xl border border-black/10 bg-white p-6 text-center space-y-1.5">
-            <p className="text-sm font-bold text-[#141413]">“{searchQuery}” олдсонгүй</p>
+          <div
+            style={{
+              backgroundColor: 'var(--glass)',
+              borderColor: 'var(--glass-border)',
+            }}
+            className="rounded-2xl border backdrop-blur-md p-6 text-center space-y-1.5"
+          >
+            <p className="text-sm font-bold text-[var(--ink)]">“{searchQuery}” олдсонгүй</p>
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="text-xs font-semibold text-[#912822] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[var(--accent-price)] hover:underline cursor-pointer"
             >
               Бүгдийг харах
             </button>
@@ -1316,65 +1429,76 @@ export function SongPickerWindow({
               <section
                 key={group.genre}
                 className="space-y-2.5 min-w-0"
-                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}
+                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }}
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-sm sm:text-base font-bold text-[#141413] break-words">
+                  <h2 className="text-sm sm:text-base font-bold text-[var(--ink)] break-words transition-colors duration-700">
                     {group.genre}
                   </h2>
-                  <span className="text-[11px] font-medium text-[#6B6B68] tabular-nums shrink-0 whitespace-nowrap">
+                  <span className="text-[11px] font-medium text-[var(--ink-muted)] tabular-nums shrink-0 whitespace-nowrap transition-colors duration-700">
                     {group.songs.length} дуу
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar touch-pan-x">
                   {group.songs.map((song) => {
                     const isActive = isSameSong(playingSong, song);
                     const assigned = isSongAssigned(song);
                     return (
                       <article
                         key={song.id}
-                        className={`w-full flex items-center gap-3 rounded-2xl border bg-white p-3 shadow-xs transition-colors min-w-0 ${
-                          placingSong?.id === song.id
-                            ? 'border-[#912822] ring-2 ring-[#912822]/25'
-                            : 'border-black/10 hover:border-black/25'
+                        style={{
+                          backgroundColor:
+                            placingSong?.id === song.id ? 'var(--glass-strong)' : 'var(--glass)',
+                          borderColor:
+                            placingSong?.id === song.id
+                              ? 'var(--glass-border-strong)'
+                              : 'var(--glass-border)',
+                          boxShadow: 'var(--card-shadow)',
+                        }}
+                        className={`snap-start shrink-0 w-[118px] sm:w-[134px] rounded-2xl border backdrop-blur-md p-2.5 flex flex-col items-center gap-2 text-center transition-all duration-500 ${
+                          placingSong?.id === song.id ? 'ring-2 ring-[#912822]/45' : ''
                         }`}
                       >
                         <div
                           onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
-                          className="relative w-14 h-14 shrink-0 cursor-grab active:cursor-grabbing"
+                          className="relative w-16 h-16 sm:w-[74px] sm:h-[74px] shrink-0 cursor-grab active:cursor-grabbing"
                         >
                           <RoundSongDisc
                             song={song}
                             artworkUrl={resolveArtwork(song)}
-                            sizeClass="w-14 h-14"
+                            sizeClass="w-16 h-16 sm:w-[74px] sm:h-[74px]"
                             spinning={isActive && isPlayingNow}
                             selected={assigned}
                             active={isActive}
                           />
                         </div>
 
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <p className="text-sm font-bold text-[#141413] leading-snug line-clamp-2 break-words">
+                        <div className="w-full min-w-0 space-y-0.5">
+                          <p className="text-[12px] font-bold text-[var(--ink)] leading-tight truncate transition-colors duration-700">
                             {song.title}
                           </p>
-                          <p className="text-xs font-medium text-[#6B6B68] truncate">
+                          <p className="text-[10.5px] font-medium text-[var(--ink-muted)] truncate transition-colors duration-700">
                             {song.artist}
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="w-full flex items-center gap-1.5 pt-0.5">
                           <button
                             type="button"
                             onClick={() => startSongPlayback(song)}
                             aria-label={`${song.title} тоглуулах`}
-                            className={`h-9 w-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                            style={
                               isActive && isPlayingNow
-                                ? 'bg-[#912822] text-white'
-                                : 'bg-[#141413] hover:bg-[#912822] text-white'
-                            }`}
+                                ? { backgroundColor: '#912822', color: '#FFFFFF' }
+                                : {
+                                    backgroundColor: 'var(--btn-secondary-bg)',
+                                    color: 'var(--btn-secondary-text)',
+                                  }
+                            }
+                            className="h-7 w-7 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-all hover:opacity-90"
                           >
-                            <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                            <Play className="h-3 w-3 fill-current ml-0.5" />
                           </button>
 
                           <button
@@ -1384,7 +1508,11 @@ export function SongPickerWindow({
                               e.stopPropagation();
                               beginTapToPlace(song);
                             }}
-                            className="h-9 px-3.5 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--glass-strong)',
+                              borderColor: 'var(--glass-border)',
+                            }}
+                            className="flex-1 min-w-0 h-7 px-2 rounded-full border hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[var(--ink)] text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer"
                           >
                             Сонгох
                           </button>

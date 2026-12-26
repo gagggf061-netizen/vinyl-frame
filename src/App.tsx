@@ -337,14 +337,15 @@ function AppShell() {
   }, [assignmentsByFrame]);
 
   const isMainView = activeView === 'main';
+  const usesArtworkTheme = activeView === 'main' || activeView === 'songs';
 
   return (
     <MotionConfig reducedMotion="user">
       {/* Viewport-fixed continuous artwork background (outside any transformed motion wrapper) */}
-      <ContinuousSongBackdrop active={isMainView} />
+      <ContinuousSongBackdrop active={usesArtworkTheme} />
 
       <div
-        style={isMainView ? theme.cssVars : undefined}
+        style={usesArtworkTheme ? theme.cssVars : undefined}
         className="relative z-10 min-h-screen w-full"
       >
         <AnimatePresence mode="wait">
@@ -460,8 +461,8 @@ function AppShell() {
         </AnimatePresence>
 
         {/* Fixed Bottom Sticky Mini Player shared across Main & Song Window */}
-        {(activeView === 'main' || activeView === 'songs') && (
-          <BottomMiniPlayer adaptiveTheme={isMainView} />
+        {(isMainView || activeView === 'songs') && (
+          <BottomMiniPlayer adaptiveTheme={usesArtworkTheme} />
         )}
       </div>
     </MotionConfig>
