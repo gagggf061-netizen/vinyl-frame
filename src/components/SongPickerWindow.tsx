@@ -273,7 +273,9 @@ export function SongPickerWindow({
   const [uploadedSongs, setUploadedSongs] = useState<Song[]>(() => loadSavedMp3s());
   const [playingSong, setPlayingSong] = useState<Song | null>(null);
   const [isPlayingNow, setIsPlayingNow] = useState(false);
-  const [embedMode, setEmbedMode] = useState<'iframe' | 'controller'>('iframe');
+  const [embedMode, setEmbedMode] = useState<'iframe' | 'controller'>('controller');
+  const [userTappedPlay, setUserTappedPlay] = useState(false);
+  const [playAttemptKey, setPlayAttemptKey] = useState(0);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editingVinylSong, setEditingVinylSong] = useState<Song | null>(null);
@@ -284,11 +286,13 @@ export function SongPickerWindow({
   const [snappingSlot, setSnappingSlot] = useState<number | null>(null);
 
   const embedSectionRef = useRef<HTMLElement | null>(null);
+  const mp3SectionRef = useRef<HTMLElement | null>(null);
   const embedHostRef = useRef<HTMLDivElement | null>(null);
   const embedControllerRef = useRef<SpotifyEmbedController | null>(null);
   const embedInnerElRef = useRef<HTMLDivElement | null>(null);
   const mountedUriRef = useRef<string | null>(null);
   const pendingTrackUriRef = useRef<string | null>(null);
+  const hasUserRequestedPlayRef = useRef(false);
   const scrollTimerRef = useRef<number | null>(null);
   const mp3InputRef = useRef<HTMLInputElement | null>(null);
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
@@ -362,11 +366,12 @@ export function SongPickerWindow({
     }
   };
 
-  const scrollEmbedIntoView = () => {
+  const scrollPlayerIntoView = (target: 'spotify' | 'mp3') => {
     if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
     window.requestAnimationFrame(() => {
       scrollTimerRef.current = window.setTimeout(() => {
-        embedSectionRef.current?.scrollIntoView({
+        const el = target === 'mp3' ? mp3SectionRef.current : embedSectionRef.current;
+        el?.scrollIntoView({
           behavior: 'smooth',
           block: 'center',
         });
@@ -374,12 +379,9 @@ export function SongPickerWindow({
     });
   };
 
-  // Stop any hero ambient audio on mount, pre-warm Spotify iFrame API, clean up on unmount
+  // Stop any hero ambient audio on mount and clean up timers/controller on unmount
   useEffect(() => {
     ambientVinylPlayer.pause();
-    void loadSpotifyIframeApi().catch(() => {
-      // Fallback direct iframe remains ready even if script is blocked
-    });
     return () => {
       ambientVinylPlayer.pause();
       if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
@@ -413,141 +415,143 @@ export function SongPickerWindow({
     }
   }, [uploadedSongs]);
 
-  // Mount Spotify iFrame API controller inside an unmanaged child div when in controller mode
+  // Pre-create and pre-load the official Spotify iFrame API controller BEFORE the user taps play,
+  // so pressing any song's play button calls loadUri() + play() synchronously inside the click gesture.
   useEffect(() => {
-    if (!playingSong?.spotifyTrackId || embedMode !== 'controller') return;
-
+    if (embedMode !== 'controller') return;
     const hostEl = embedHostRef.current;
     if (!hostEl) return;
 
-    const uri = `spotify:track:${playingSong.spotifyTrackId}`;
-    pendingTrackUriRef.current = uri;
-
-    // Reuse active controller if it is still mounted in the live host element
-    if (
-      embedControllerRef.current &&
-      embedInnerElRef.current &&
-      hostEl.contains(embedInnerElRef.current)
-    ) {
-      if (mountedUriRef.current !== uri) {
-        try {
-          mountedUriRef.current = uri;
-          embedControllerRef.current.loadUri(uri);
-          embedControllerRef.current.play();
-        } catch {
-          destroySpotifyController();
-          setEmbedMode('iframe');
-        }
-      }
-      return;
-    }
-
-    const api = window.__spotifyIframeApi;
-    if (!api) {
+    const initialTrack = MONGOLIAN_TRACKS[0];
+    if (!initialTrack?.spotifyTrackId) {
       setEmbedMode('iframe');
       return;
     }
 
-    destroySpotifyController();
-    const inner = document.createElement('div');
-    inner.className = 'w-full h-[152px]';
-    hostEl.appendChild(inner);
-    embedInnerElRef.current = inner;
-
+    const initialUri = pendingTrackUriRef.current || `spotify:track:${initialTrack.spotifyTrackId}`;
     let cancelled = false;
     let settled = false;
-    const fallbackTimer = window.setTimeout(() => {
+    let fallbackTimer: number | null = null;
+
+    const switchToIframeFallback = () => {
       if (cancelled || settled) return;
       destroySpotifyController();
       setEmbedMode('iframe');
-    }, 2500);
+    };
 
-    try {
-      api.createController(
-        inner,
-        {
-          uri,
-          width: '100%',
-          height: 152,
-        },
-        (controller) => {
-          window.clearTimeout(fallbackTimer);
-          if (cancelled) {
-            try {
-              controller.destroy?.();
-            } catch {
-              // Ignore
-            }
-            inner.remove();
-            return;
-          }
-          settled = true;
-          embedControllerRef.current = controller;
-          mountedUriRef.current = uri;
+    fallbackTimer = window.setTimeout(switchToIframeFallback, 4500);
 
-          const createdIframe = hostEl.querySelector('iframe');
-          if (createdIframe) {
-            createdIframe.classList.add('block', 'w-full', 'h-[152px]', 'border-0', 'rounded-2xl');
-            createdIframe.setAttribute('title', playingSong.title);
-            createdIframe.setAttribute(
-              'allow',
-              'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
-            );
-          }
+    loadSpotifyIframeApi()
+      .then((api) => {
+        if (cancelled) return;
+        const liveHost = embedHostRef.current;
+        if (!liveHost) return;
 
-          controller.addListener('ready', () => {
-            if (cancelled) return;
-            try {
-              const desired = pendingTrackUriRef.current;
-              if (desired && desired !== mountedUriRef.current) {
-                mountedUriRef.current = desired;
-                controller.loadUri(desired);
+        destroySpotifyController();
+        const inner = document.createElement('div');
+        inner.className = 'w-full h-[152px]';
+        liveHost.appendChild(inner);
+        embedInnerElRef.current = inner;
+
+        const targetUri = pendingTrackUriRef.current || initialUri;
+        try {
+          api.createController(
+            inner,
+            {
+              uri: targetUri,
+              width: '100%',
+              height: 152,
+            },
+            (controller) => {
+              if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+              if (cancelled) {
+                try {
+                  controller.destroy?.();
+                } catch {
+                  // Ignore
+                }
+                inner.remove();
+                return;
               }
-              controller.play();
-            } catch {
-              // Browser may require direct tap inside embed on first play
-            }
-          });
+              settled = true;
+              embedControllerRef.current = controller;
+              mountedUriRef.current = targetUri;
 
-          controller.addListener('playback_update', (event) => {
-            if (typeof event?.data?.isPaused === 'boolean') {
-              setIsPlayingNow(!event.data.isPaused);
-            }
-          });
+              const createdIframe = liveHost.querySelector('iframe');
+              if (createdIframe) {
+                createdIframe.classList.add('block', 'w-full', 'h-[152px]', 'border-0', 'rounded-2xl');
+                createdIframe.setAttribute(
+                  'allow',
+                  'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
+                );
+              }
 
-          try {
-            const desired = pendingTrackUriRef.current;
-            if (desired && desired !== uri) {
-              mountedUriRef.current = desired;
-              controller.loadUri(desired);
+              controller.addListener('ready', () => {
+                if (cancelled) return;
+                // Only play on ready if the user explicitly tapped a song's play button
+                if (!hasUserRequestedPlayRef.current) return;
+                try {
+                  const desired = pendingTrackUriRef.current;
+                  if (desired && desired !== mountedUriRef.current) {
+                    mountedUriRef.current = desired;
+                    controller.loadUri(desired);
+                  }
+                  controller.play();
+                } catch {
+                  // Ignore autoplay restriction; user can press play inside embed
+                }
+              });
+
+              controller.addListener('playback_update', (event) => {
+                if (typeof event?.data?.isPaused === 'boolean') {
+                  setIsPlayingNow(!event.data.isPaused);
+                }
+              });
+
+              // If the user already tapped a song before the controller finished loading, start it now
+              if (hasUserRequestedPlayRef.current) {
+                try {
+                  const desired = pendingTrackUriRef.current;
+                  if (desired && desired !== targetUri) {
+                    mountedUriRef.current = desired;
+                    controller.loadUri(desired);
+                  }
+                  controller.play();
+                } catch {
+                  // Ignore autoplay restriction
+                }
+              }
             }
-            controller.play();
-          } catch {
-            // Browser may require direct tap inside embed on first play
-          }
+          );
+        } catch {
+          if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+          switchToIframeFallback();
         }
-      );
-    } catch {
-      window.clearTimeout(fallbackTimer);
-      destroySpotifyController();
-      setEmbedMode('iframe');
-    }
+      })
+      .catch(() => {
+        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+        switchToIframeFallback();
+      });
 
     return () => {
       cancelled = true;
-      window.clearTimeout(fallbackTimer);
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
     };
-  }, [playingSong?.id, playingSong?.spotifyTrackId, playingSong?.title, embedMode]);
+  }, [embedMode]);
 
   const startSongPlayback = (song: Song) => {
     ambientVinylPlayer.pause();
 
     if (song.source === 'mp3') {
-      destroySpotifyController();
-      setEmbedMode('iframe');
+      hasUserRequestedPlayRef.current = false;
+      try {
+        embedControllerRef.current?.pause();
+      } catch {
+        // Ignore
+      }
       setPlayingSong(song);
       setIsPlayingNow(Boolean(song.audioUrl));
-      scrollEmbedIntoView();
+      scrollPlayerIntoView('mp3');
       if (!song.audioUrl) {
         showNotice('Энэ MP3 файлыг дахин оруулан тоглуулна уу');
       }
@@ -561,22 +565,22 @@ export function SongPickerWindow({
       return;
     }
 
+    hasUserRequestedPlayRef.current = true;
     pendingTrackUriRef.current = uri;
+    setUserTappedPlay(true);
     setPlayingSong(song);
     setIsPlayingNow(true);
-    scrollEmbedIntoView();
+    scrollPlayerIntoView('spotify');
 
     const hostEl = embedHostRef.current;
     const hasLiveController = Boolean(
       embedControllerRef.current &&
-        embedInnerElRef.current &&
         hostEl &&
-        hostEl.contains(embedInnerElRef.current)
+        hostEl.querySelector('iframe')
     );
 
-    if (hasLiveController && embedControllerRef.current) {
-      // Trigger loadUri + play() synchronously inside the user's click handler
-      setEmbedMode('controller');
+    if (embedMode === 'controller' && hasLiveController && embedControllerRef.current) {
+      // Call loadUri (only when track changes) + play() SYNCHRONOUSLY inside the user's click handler
       try {
         if (mountedUriRef.current !== uri) {
           mountedUriRef.current = uri;
@@ -586,20 +590,15 @@ export function SongPickerWindow({
       } catch {
         destroySpotifyController();
         setEmbedMode('iframe');
+        setPlayAttemptKey((k) => k + 1);
       }
       return;
     }
 
-    if (window.__spotifyIframeApi) {
-      setEmbedMode('controller');
-      return;
+    if (embedMode === 'iframe') {
+      // Re-mount the plain iframe with autoplay=1 on tap
+      setPlayAttemptKey((k) => k + 1);
     }
-
-    // Immediate visible official Spotify iframe with zero blank wait while API warms up
-    setEmbedMode('iframe');
-    void loadSpotifyIframeApi().catch(() => {
-      // Direct iframe stays visible
-    });
   };
   startPlaybackRef.current = startSongPlayback;
 
@@ -1077,7 +1076,11 @@ export function SongPickerWindow({
   };
 
   const bigDiscArt = playingSong ? resolveArtwork(playingSong) : undefined;
-  const showSpotifyEmbed = Boolean(playingSong?.spotifyTrackId);
+  const activeSpotifyTrackId =
+    playingSong?.spotifyTrackId || MONGOLIAN_TRACKS[0]?.spotifyTrackId || '';
+  const activeSpotifyTitle = playingSong?.spotifyTrackId
+    ? playingSong.title
+    : MONGOLIAN_TRACKS[0]?.title || 'Spotify';
   const showNativeMp3Audio = Boolean(playingSong && playingSong.source === 'mp3');
 
   return (
@@ -1284,33 +1287,10 @@ export function SongPickerWindow({
           </p>
         </section>
 
-        {/* 2) OFFICIAL EMBED ONLY (zero custom player controls) / NATIVE <audio controls> FOR MP3 */}
-        {showSpotifyEmbed && playingSong?.spotifyTrackId && (
-          <section
-            ref={embedSectionRef}
-            data-spotify-embed="true"
-            className="w-full scroll-mt-20 overflow-hidden rounded-2xl border border-black/12 shadow-md bg-[#121212] min-h-[152px]"
-          >
-            {embedMode === 'controller' ? (
-              <div ref={embedHostRef} className="w-full h-[152px]" />
-            ) : (
-              <iframe
-                key={playingSong.spotifyTrackId}
-                title={playingSong.title}
-                src={buildTrackEmbedUrl(playingSong.spotifyTrackId)}
-                width="100%"
-                height="152"
-                loading="eager"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                className="block w-full h-[152px] border-0 rounded-2xl"
-              />
-            )}
-          </section>
-        )}
-
+        {/* 2) OFFICIAL EMBED ONLY (pre-loaded under frame for instant single-tap playback) / NATIVE <audio controls> FOR MP3 */}
         {showNativeMp3Audio && playingSong && (
           <section
-            ref={embedSectionRef}
+            ref={mp3SectionRef}
             className="scroll-mt-20 rounded-2xl border border-black/10 bg-white p-3 shadow-sm space-y-2"
           >
             <p className="text-xs font-bold text-[#141413] truncate">{playingSong.title}</p>
@@ -1327,6 +1307,29 @@ export function SongPickerWindow({
               />
             ) : (
               <p className="text-xs text-[#6B6B68]">Энэ MP3 файлыг дахин оруулан тоглуулна уу.</p>
+            )}
+          </section>
+        )}
+
+        {activeSpotifyTrackId && (
+          <section
+            ref={embedSectionRef}
+            data-spotify-embed="true"
+            className="w-full scroll-mt-20 overflow-hidden rounded-2xl border border-black/12 shadow-md bg-[#121212] min-h-[152px]"
+          >
+            {embedMode === 'controller' ? (
+              <div ref={embedHostRef} className="w-full h-[152px]" />
+            ) : (
+              <iframe
+                key={`${activeSpotifyTrackId}-${playAttemptKey}`}
+                title={activeSpotifyTitle}
+                src={`${buildTrackEmbedUrl(activeSpotifyTrackId)}${userTappedPlay ? '&autoplay=1' : ''}`}
+                width="100%"
+                height="152"
+                loading="eager"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                className="block w-full h-[152px] border-0 rounded-2xl"
+              />
             )}
           </section>
         )}
