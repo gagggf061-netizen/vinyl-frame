@@ -297,7 +297,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
       </AnimatePresence>
 
       {/* Center Stage: Title + 3D Coverflow Carousel + Player Controls + 'Жааз үзэх' */}
-      <div className="relative z-10 flex-1 w-full flex flex-col items-center justify-center px-3 sm:px-6 pb-24 sm:pb-24 pt-1 gap-5 sm:gap-6">
+      <div className="relative z-10 flex-1 w-full flex flex-col items-center justify-center px-3 sm:px-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-1 gap-3.5 sm:gap-5">
         <div className="text-center space-y-1">
           <h1 className="font-display font-bold uppercase tracking-[0.06em] text-white/95 drop-shadow-md text-[clamp(2rem,8.5vw,3.6rem)] leading-[0.92]">
             VINYL FRAME
@@ -314,7 +314,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
           onPointerUp={finishCarouselSwipe}
           onPointerCancel={finishCarouselSwipe}
           style={{ perspective: '1100px' }}
-          className="relative w-full max-w-[920px] h-[250px] sm:h-[310px] flex items-center justify-center overflow-visible cursor-grab active:cursor-grabbing touch-pan-y"
+          className="relative w-full max-w-[920px] h-[204px] sm:h-[300px] flex items-center justify-center overflow-visible cursor-grab active:cursor-grabbing touch-pan-y"
         >
           <div className="relative w-full h-full flex items-center justify-center [transform-style:preserve-3d]">
             {COVERFLOW_OFFSETS.map((offset) => {
@@ -361,7 +361,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
                       : { type: 'spring', stiffness: 260, damping: 28, mass: 0.9 }
                   }
                   style={{ zIndex, transformStyle: 'preserve-3d' }}
-                  className={`absolute w-[224px] h-[224px] sm:w-[276px] sm:h-[276px] rounded-3xl overflow-hidden shadow-[0_26px_64px_rgba(0,0,0,0.58)] focus:outline-none ${
+                  className={`absolute w-[198px] h-[198px] sm:w-[272px] sm:h-[272px] rounded-3xl overflow-hidden shadow-[0_26px_64px_rgba(0,0,0,0.58)] focus:outline-none ${
                     isCenter
                       ? 'ring-1 ring-white/30 cursor-grab active:cursor-grabbing'
                       : 'ring-1 ring-white/15 cursor-pointer'
@@ -421,7 +421,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
         </div>
 
         {/* Player Controls BELOW the Carousel (Prev / Large Play-Pause / Next + Progress Bar) */}
-        <div className="w-full max-w-[360px] px-2 space-y-3.5">
+        <div className="w-full max-w-[360px] px-2 space-y-2.5 sm:space-y-3.5">
           {/* Progress Bar with elapsed / total time (tap to seek) */}
           <div className="space-y-1.5">
             <div
