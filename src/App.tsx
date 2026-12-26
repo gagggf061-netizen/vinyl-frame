@@ -472,7 +472,6 @@ export default function App() {
                 isSitePlaying={isSitePlaying}
                 onToggleSiteAudio={handleToggleSiteAudio}
                 onEnsureSiteAudio={handleEnsureSiteAudio}
-                onPauseSiteAudio={handlePauseSiteAudio}
                 onScrollToProduct={scrollToProduct}
                 onOpenCustomizer={() => navigateTo('songs')}
               />

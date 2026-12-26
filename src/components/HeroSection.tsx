@@ -1,12 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Disc3, Menu, Pause, Play, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, Pause, Play, X } from 'lucide-react';
 import { formatDuration } from '../data/catalog';
-import {
-  buildTrackEmbedUrl,
-  MONGOLIAN_TRACKS,
-  useTrackArtworks,
-} from '../data/mongolianTracks';
+import { MONGOLIAN_TRACKS, useTrackArtworks } from '../data/mongolianTracks';
 
 interface HeroSectionProps {
   onScrollToProduct: () => void;
@@ -14,7 +10,6 @@ interface HeroSectionProps {
   isSitePlaying: boolean;
   onToggleSiteAudio: () => void;
   onEnsureSiteAudio: () => void;
-  onPauseSiteAudio: () => void;
 }
 
 const SWIPE_THRESHOLD_PX = 48;
@@ -96,12 +91,10 @@ export function HeroSection({
   isSitePlaying,
   onToggleSiteAudio,
   onEnsureSiteAudio,
-  onPauseSiteAudio,
 }: HeroSectionProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [showEmbedPreview, setShowEmbedPreview] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [progressSec, setProgressSec] = useState(0);
   const [failedArtUrls, setFailedArtUrls] = useState<Record<string, boolean>>({});
@@ -123,34 +116,27 @@ export function HeroSection({
   const showArtImage = Boolean(activeArtUrl && !failedArtUrls[activeArtUrl]);
   const backdropTint = useSampledBackdropColor(activeArtUrl, activeSong.sleeveBg);
 
-  const isPlayingVisual = isSitePlaying || showEmbedPreview;
+  const isPlayingVisual = isSitePlaying;
 
   // Reset visual progress when switching tracks
   useEffect(() => {
     setProgressSec(0);
   }, [activeSong.id]);
 
-  // Prevent double audio if ambient audio is resumed from another control
-  useEffect(() => {
-    if (isSitePlaying && showEmbedPreview) {
-      setShowEmbedPreview(false);
-    }
-  }, [isSitePlaying, showEmbedPreview]);
-
   // Smooth visual progress bar while playing ambient track
   useEffect(() => {
-    if (!isSitePlaying || showEmbedPreview) return;
+    if (!isSitePlaying) return;
     const id = window.setInterval(() => {
       setProgressSec((prev) => (prev + 0.5 >= activeSong.durationSec ? 0 : prev + 0.5));
     }, 500);
     return () => window.clearInterval(id);
-  }, [isSitePlaying, showEmbedPreview, activeSong.durationSec]);
+  }, [isSitePlaying, activeSong.durationSec]);
 
   const goToIndex = (nextIdx: number, dir: 1 | -1) => {
     const wrapped = (nextIdx + MONGOLIAN_TRACKS.length) % MONGOLIAN_TRACKS.length;
     setDirection(dir);
     setActiveIndex(wrapped);
-    if (hasInteracted && !showEmbedPreview) {
+    if (hasInteracted) {
       onEnsureSiteAudio();
     }
   };
@@ -169,30 +155,14 @@ export function HeroSection({
     if (suppressTapRef.current) return;
     if ((e.target as Element | null)?.closest('button, a, iframe, input')) return;
     setHasInteracted(true);
-    if (!showEmbedPreview && !isSitePlaying) {
+    if (!isSitePlaying) {
       onEnsureSiteAudio();
     }
   };
 
   const handleTogglePlayButton = () => {
     setHasInteracted(true);
-    if (showEmbedPreview) {
-      setShowEmbedPreview(false);
-      onEnsureSiteAudio();
-      return;
-    }
     onToggleSiteAudio();
-  };
-
-  const handleToggleEmbedPreview = () => {
-    setHasInteracted(true);
-    if (showEmbedPreview) {
-      setShowEmbedPreview(false);
-      return;
-    }
-    // Pause ambient Web Audio before mounting the embed player to prevent double audio
-    onPauseSiteAudio();
-    setShowEmbedPreview(true);
   };
 
   // Horizontal swipe gesture (preserves vertical page scroll via touch-pan-y)
@@ -262,10 +232,6 @@ export function HeroSection({
   }
   const visibleDotIndices: number[] = [];
   for (let i = dotStart; i < dotEnd; i++) visibleDotIndices.push(i);
-
-  const embedUrl = activeSong.spotifyTrackId
-    ? buildTrackEmbedUrl(activeSong.spotifyTrackId)
-    : null;
 
   return (
     <section
@@ -538,23 +504,21 @@ export function HeroSection({
           </div>
 
           {/* Progress Bar */}
-          {!showEmbedPreview && (
-            <div className="space-y-1">
-              <div className="w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-white transition-all duration-300"
-                  style={{ width: `${progressRatio * 100}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[10px] font-semibold text-white/70 tabular-nums">
-                <span>{formatDuration(progressSec)}</span>
-                <span>{isPlayingVisual ? 'Тоглож байна' : '▶ Тоглуулахын тулд дарна уу'}</span>
-                <span>{formatDuration(activeSong.durationSec)}</span>
-              </div>
+          <div className="space-y-1">
+            <div className="w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-white transition-all duration-300"
+                style={{ width: `${progressRatio * 100}%` }}
+              />
             </div>
-          )}
+            <div className="flex items-center justify-between text-[10px] font-semibold text-white/70 tabular-nums">
+              <span>{formatDuration(progressSec)}</span>
+              <span>{isPlayingVisual ? 'Тоглож байна' : '▶ Тоглуулахын тулд дарна уу'}</span>
+              <span>{formatDuration(activeSong.durationSec)}</span>
+            </div>
+          </div>
 
-          {/* Play/Pause + Preview Embed Toggle + View Frame CTA */}
+          {/* Play/Pause Button */}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -574,40 +538,7 @@ export function HeroSection({
                 </>
               )}
             </button>
-
-            {embedUrl && (
-              <button
-                type="button"
-                data-ambient-toggle="true"
-                onClick={handleToggleEmbedPreview}
-                aria-pressed={showEmbedPreview}
-                className={`h-10 px-3 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  showEmbedPreview
-                    ? 'bg-[#912822] border-[#912822] text-white'
-                    : 'bg-white/14 hover:bg-white/24 border-white/30 text-white'
-                }`}
-              >
-                <Disc3 className="h-3.5 w-3.5 shrink-0" />
-                <span>{showEmbedPreview ? 'Хаах' : 'Хэсэг сонсох'}</span>
-              </button>
-            )}
           </div>
-
-          {/* Optional Compact Embed Preview (pauses ambient audio to prevent double sound) */}
-          {showEmbedPreview && embedUrl && (
-            <div className="w-full overflow-hidden rounded-2xl bg-black/60">
-              <iframe
-                key={embedUrl}
-                title={`${activeSong.title} — урьдчилан сонсох`}
-                src={embedUrl}
-                width="100%"
-                height="80"
-                loading="lazy"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                className="block w-full border-0 rounded-2xl"
-              />
-            </div>
-          )}
         </div>
 
         {/* Dots Indicator + Primary Scroll CTA */}
