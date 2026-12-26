@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { formatDuration } from '../data/catalog';
+import { HERO_FEATURED_COUNT } from '../data/mongolianTracks';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
 
 interface HeroSectionProps {
@@ -99,7 +100,9 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
   const suppressCardClickRef = useRef(false);
 
   const heroBackdropSong = queue[activeIndex] || currentSong;
-  const heroArtUrl = heroBackdropSong ? resolveArtwork(heroBackdropSong) : currentArtworkUrl;
+  const heroArtUrl = heroBackdropSong
+    ? resolveArtwork(heroBackdropSong, 'large')
+    : currentArtworkUrl;
   const showBackdropImg = Boolean(heroArtUrl && !failedArtUrls[heroArtUrl]);
   const backdropTint = useSampledBackdropColor(heroArtUrl, heroBackdropSong.sleeveBg);
 
@@ -161,12 +164,14 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
       window.setTimeout(() => {
         suppressCardClickRef.current = false;
       }, 260);
-      if (dx < 0) selectTrackIndex(activeIndex + 1, isPlaying || !hasInteracted);
-      else selectTrackIndex(activeIndex - 1, isPlaying || !hasInteracted);
+      if (dx < 0) selectTrackIndex((activeIndex + 1) % featuredCount, isPlaying || !hasInteracted);
+      else selectTrackIndex((activeIndex - 1 + featuredCount) % featuredCount, isPlaying || !hasInteracted);
     }
   };
 
-  const totalTracks = queue.length;
+  // Hero 3D coverflow cycles over a featured top subset (never rendering all 100 covers in the hero)
+  const featuredCount = Math.min(HERO_FEATURED_COUNT, queue.length);
+  const heroCenterIndex = activeIndex < featuredCount ? activeIndex : 0;
 
   return (
     <section className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-x-clip overflow-y-clip touch-pan-y select-none text-white">
@@ -191,6 +196,9 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
               <img
                 src={heroArtUrl}
                 alt=""
+                width={640}
+                height={640}
+                decoding="async"
                 draggable={false}
                 className="absolute inset-0 w-full h-full object-cover scale-[1.32] blur-[52px] saturate-150 opacity-80"
               />
@@ -318,9 +326,10 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
         >
           <div className="relative w-full h-full flex items-center justify-center [transform-style:preserve-3d]">
             {COVERFLOW_OFFSETS.map((offset) => {
-              const trackIndex = ((activeIndex + offset) % totalTracks + totalTracks) % totalTracks;
+              const trackIndex =
+                (((heroCenterIndex + offset) % featuredCount) + featuredCount) % featuredCount;
               const song = queue[trackIndex];
-              const artUrl = resolveArtwork(song);
+              const artUrl = resolveArtwork(song, 'large');
               const showImg = Boolean(artUrl && !failedArtUrls[artUrl]);
               const isCenter = offset === 0;
               const abs = Math.abs(offset);
@@ -382,6 +391,10 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
                       <img
                         src={artUrl}
                         alt={song.title}
+                        width={640}
+                        height={640}
+                        decoding="async"
+                        loading={abs <= 1 ? 'eager' : 'lazy'}
                         draggable={false}
                         onError={() =>
                           setFailedArtUrls((prev) => ({ ...prev, [artUrl]: true }))

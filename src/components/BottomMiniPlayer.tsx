@@ -64,6 +64,9 @@ export function BottomMiniPlayer() {
               <img
                 src={currentArtworkUrl}
                 alt={currentSong.title}
+                width={64}
+                height={64}
+                decoding="async"
                 draggable={false}
                 onError={() => setFailedSrc(currentArtworkUrl)}
                 className="w-full h-full object-cover pointer-events-none"

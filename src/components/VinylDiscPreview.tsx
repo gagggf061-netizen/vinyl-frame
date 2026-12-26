@@ -136,6 +136,10 @@ export function AssignedDiscArtwork({ song, uploadedCoverUrl }: AssignedDiscArtw
       <img
         src={cover}
         alt={song.title}
+        width={120}
+        height={120}
+        loading="lazy"
+        decoding="async"
         draggable={false}
         className="w-full h-full object-cover block pointer-events-none"
       />

@@ -26,7 +26,7 @@ interface GlobalPlayerContextValue {
   prevTrack: () => void;
   nextTrack: () => void;
   seekToMs: (ms: number) => void;
-  resolveArtwork: (song: Song) => string | undefined;
+  resolveArtwork: (song: Song, size?: 'small' | 'large') => string | undefined;
 }
 
 const GlobalPlayerContext = createContext<GlobalPlayerContextValue | null>(null);
@@ -62,22 +62,20 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
   const currentSong = overrideMp3Song || queue[activeIndex] || queue[0];
 
   const resolveArtwork = useCallback(
-    (song: Song): string | undefined => {
+    (song: Song, size: 'small' | 'large' = 'small'): string | undefined => {
       if (song.customLabelUrl) return song.customLabelUrl;
       if (song.source === 'mp3') return song.artworkUrl || undefined;
+      if (size === 'large' && song.artworkUrlLarge) return song.artworkUrlLarge;
+      if (song.artworkUrl) return song.artworkUrl;
       if (song.spotifyTrackId) {
-        return (
-          artworkMap[song.spotifyTrackId] ||
-          getCachedTrackArtwork(song.spotifyTrackId) ||
-          song.artworkUrl
-        );
+        return artworkMap[song.spotifyTrackId] || getCachedTrackArtwork(song.spotifyTrackId);
       }
-      return song.artworkUrl;
+      return undefined;
     },
     [artworkMap]
   );
 
-  const currentArtworkUrl = resolveArtwork(currentSong);
+  const currentArtworkUrl = resolveArtwork(currentSong, 'large');
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;

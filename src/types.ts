@@ -14,7 +14,10 @@ export interface Song {
   spotifyUrl?: string; // https://open.spotify.com/track/...
   spotifyTrackId?: string;
   fileName?: string; // Original MP3 file name for order details
-  artworkUrl?: string;
+  fileType?: string; // Original MP3 MIME type for order metadata
+  fileSize?: number; // Original MP3 file size in bytes
+  artworkUrl?: string; // Smaller (~300px) cover artwork for cards/rows
+  artworkUrlLarge?: string; // Larger (~640px) cover artwork for hero/mini player/downloads
   // Deterministic palette for typographic vinyl sleeve cards (zero broken images)
   sleeveBg: string;
   sleeveAccent: string;
@@ -63,6 +66,9 @@ export interface FrameInnerRect {
 export interface FrameBackgroundState {
   presetId: string; // 'white' | preset id | 'custom'
   customImageUrl: string | null;
+  customImageFileName?: string;
+  customImageFileType?: string;
+  customImageFileSize?: number;
 }
 
 export interface FrameImageCrop {

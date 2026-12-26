@@ -2,7 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ImagePlus, Play, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
 import { buildWaveform, UNIFIED_FRAME_OUTER_CLASS } from '../data/catalog';
-import { GENRE_ORDER, MONGOLIAN_TRACKS } from '../data/mongolianTracks';
+import {
+  CATALOG_TOTAL_COUNT,
+  GENRE_ORDER,
+  matchesSongQuery,
+  MONGOLIAN_TRACKS,
+  normalizeSearchText,
+} from '../data/mongolianTracks';
 import type { DiscAssignments, FrameBackgroundState, FrameProduct, Song } from '../types';
 import { FrameBackgroundPicker } from './FrameBackgroundPicker';
 import { FramePhotoStage } from './FramePhotoStage';
@@ -157,6 +163,8 @@ function RoundSongDisc({
             <img
               src={src}
               alt={song.title}
+              width={160}
+              height={160}
               loading="lazy"
               decoding="async"
               draggable={false}
@@ -680,28 +688,19 @@ export function SongPickerWindow({
     setPlacingSong(null);
   };
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const matchesQuery = (song: Song) => {
-    if (!normalizedQuery) return true;
-    return (
-      song.title.toLowerCase().includes(normalizedQuery) ||
-      song.artist.toLowerCase().includes(normalizedQuery) ||
-      song.genre.toLowerCase().includes(normalizedQuery)
-    );
-  };
+  const normalizedQuery = normalizeSearchText(searchQuery);
 
   const filteredMp3s = useMemo(
-    () => uploadedSongs.filter(matchesQuery),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => uploadedSongs.filter((song) => matchesSongQuery(song, normalizedQuery)),
     [uploadedSongs, normalizedQuery]
   );
 
-  // Group ALL 27 Mongolian songs EXACTLY ONCE by Mongolian genre category (each >= 3 songs)
+  // Group ALL verified Mongolian songs EXACTLY ONCE by genre category (each >= 3 songs)
   const genreGroups = useMemo<GenreGroup[]>(() => {
     const map = new Map<string, Song[]>();
     GENRE_ORDER.forEach((g) => map.set(g, []));
     MONGOLIAN_TRACKS.forEach((song) => {
-      if (!matchesQuery(song)) return;
+      if (!matchesSongQuery(song, normalizedQuery)) return;
       const genreKey = song.genre.trim() || 'Бусад';
       const list = map.get(genreKey);
       if (list) list.push(song);
@@ -710,8 +709,10 @@ export function SongPickerWindow({
     return Array.from(map.entries())
       .filter(([, songs]) => songs.length > 0)
       .map(([genre, songs]) => ({ genre, songs }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [normalizedQuery]);
+
+  const totalMatchedCount =
+    filteredMp3s.length + genreGroups.reduce((sum, g) => sum + g.songs.length, 0);
 
   const probeAudioDuration = (url: string): Promise<number> =>
     new Promise((resolve) => {
@@ -759,6 +760,8 @@ export function SongPickerWindow({
           genre: 'MP3',
           source: 'mp3',
           fileName: file.name,
+          fileType: file.type || 'audio/mpeg',
+          fileSize: file.size,
           audioUrl: objectUrl,
           sleeveBg: '#141413',
           sleeveAccent: '#912822',
@@ -846,9 +849,14 @@ export function SongPickerWindow({
             <ArrowLeft className="h-4 w-4" />
           </button>
 
-          <p className="text-sm sm:text-base font-bold text-[#141413] truncate">
-            {selectedFrame.shortName}
-          </p>
+          <div className="min-w-0 text-center">
+            <p className="text-sm sm:text-base font-bold text-[#141413] truncate leading-tight">
+              {selectedFrame.shortName}
+            </p>
+            <p className="text-[11px] font-medium text-[#6B6B68] tabular-nums leading-tight">
+              Нийт {CATALOG_TOTAL_COUNT} дуу
+            </p>
+          </div>
 
           <span className="tabular-nums text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-black/15 text-[#141413] shrink-0">
             {assignedCount}/{selectedFrame.discCount}
@@ -1014,37 +1022,56 @@ export function SongPickerWindow({
         <FrameBackgroundPicker value={frameBackground} onChange={onChangeFrameBackground} />
 
         {/* 3) SEARCH + MULTI-MP3 UPLOAD */}
-        <section className="flex items-center gap-2 min-w-0">
-          <div className="flex-1 min-w-0 h-11 rounded-full bg-white border border-black/14 px-3.5 flex items-center gap-2 focus-within:border-[#141413] transition-colors">
-            <Search className="h-4 w-4 text-[#6B6B68] shrink-0" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Дуу эсвэл уран бүтээлч хайх…"
-              aria-label="Дуу хайх"
-              className="w-full min-w-0 bg-transparent text-sm text-[#141413] placeholder:text-[#7A7A75] focus:outline-none"
-            />
-            {searchQuery && (
+        <section className="space-y-1.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex-1 min-w-0 h-11 rounded-full bg-white border border-black/14 px-3.5 flex items-center gap-2 focus-within:border-[#141413] transition-colors">
+              <Search className="h-4 w-4 text-[#6B6B68] shrink-0" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Дуу, уран бүтээлч хайх (${CATALOG_TOTAL_COUNT})…`}
+                aria-label="Дуу хайх"
+                className="w-full min-w-0 bg-transparent text-sm text-[#141413] placeholder:text-[#7A7A75] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Хайлт арилгах"
+                  className="h-6 w-6 rounded-full hover:bg-black/8 flex items-center justify-center text-[#525250] cursor-pointer shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => mp3InputRef.current?.click()}
+              className="h-11 px-3.5 sm:px-4 rounded-full bg-[#141413] hover:bg-[#912822] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+            >
+              <Upload className="h-4 w-4 shrink-0" />
+              <span>MP3</span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between px-1 text-[11px] font-medium text-[#6B6B68] tabular-nums">
+            <span>
+              {normalizedQuery
+                ? `Хайлтын үр дүн: ${totalMatchedCount} дуу`
+                : `Нийт ${CATALOG_TOTAL_COUNT} дуу · ${genreGroups.length} ангилал`}
+            </span>
+            {normalizedQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="Хайлт арилгах"
-                className="h-6 w-6 rounded-full hover:bg-black/8 flex items-center justify-center text-[#525250] cursor-pointer shrink-0"
+                className="text-[#912822] font-semibold hover:underline cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" />
+                Цэвэрлэх
               </button>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => mp3InputRef.current?.click()}
-            className="h-11 px-3.5 sm:px-4 rounded-full bg-[#141413] hover:bg-[#912822] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer"
-          >
-            <Upload className="h-4 w-4 shrink-0" />
-            <span>MP3</span>
-          </button>
         </section>
 
         {/* 4) UPLOADED MP3 ROW ('Миний MP3') */}
@@ -1131,7 +1158,7 @@ export function SongPickerWindow({
           </section>
         )}
 
-        {/* 5) ALL 27 MONGOLIAN SONGS GROUPED BY GENRE, SIDEWAYS-SCROLLING ROWS */}
+        {/* 5) ALL VERIFIED MONGOLIAN SONGS GROUPED BY GENRE, SIDEWAYS-SCROLLING ROWS */}
         {genreGroups.length === 0 && filteredMp3s.length === 0 ? (
           <div className="rounded-2xl border border-black/10 bg-white p-6 text-center space-y-1.5">
             <p className="text-sm font-bold text-[#141413]">“{searchQuery}” олдсонгүй</p>
@@ -1146,7 +1173,11 @@ export function SongPickerWindow({
         ) : (
           <div className="space-y-6">
             {genreGroups.map((group) => (
-              <section key={group.genre} className="space-y-2.5 min-w-0">
+              <section
+                key={group.genre}
+                className="space-y-2.5 min-w-0"
+                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 290px' }}
+              >
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-sm sm:text-base font-bold text-[#141413] break-words">
                     {group.genre}

@@ -78,7 +78,13 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
     }
     try {
       const dataUrl = await compressImageToDataUrl(file);
-      onChange({ presetId: 'custom', customImageUrl: dataUrl });
+      onChange({
+        presetId: 'custom',
+        customImageUrl: dataUrl,
+        customImageFileName: file.name,
+        customImageFileType: file.type || 'image/*',
+        customImageFileSize: file.size,
+      });
       setNotice('Арын зураг шинэчлэгдлээ.');
     } catch {
       setNotice('Зураг оруулж чадсангүй.');
@@ -167,7 +173,11 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
                 <button
                   type="button"
                   onClick={() => {
-                    onChange({ presetId: 'custom', customImageUrl: value.customImageUrl });
+                    onChange({
+                      ...value,
+                      presetId: 'custom',
+                      customImageUrl: value.customImageUrl,
+                    });
                     setNotice('Оруулсан зургаа сонголоо.');
                   }}
                   className={`w-full flex items-center gap-3 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
@@ -205,6 +215,7 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
                         type="button"
                         onClick={() => {
                           onChange({
+                            ...value,
                             presetId: preset.id,
                             customImageUrl: value.customImageUrl,
                           });

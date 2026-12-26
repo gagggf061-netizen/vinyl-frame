@@ -6,6 +6,7 @@ import {
   FRAME_PRODUCTS,
   UNIFIED_FRAME_OUTER_CLASS,
 } from '../data/catalog';
+import { CATALOG_TOTAL_COUNT } from '../data/mongolianTracks';
 import {
   calculateFramePrice,
   formatMntPrice,
@@ -107,7 +108,9 @@ export function FrameShowcaseMain({
           className="flex items-end justify-between gap-3"
         >
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#912822]">NFC винил дууны жааз</p>
+            <p className="text-xs font-semibold text-[#912822]">
+              NFC винил дууны жааз · <span className="tabular-nums">{CATALOG_TOTAL_COUNT} дуу</span>
+            </p>
             <h2 className="text-2xl sm:text-3xl font-bold leading-tight text-[#141413] mt-0.5">
               {selectedFrame.name}
             </h2>

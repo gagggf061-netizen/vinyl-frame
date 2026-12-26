@@ -119,14 +119,28 @@ export function sanitizeFrameBackground(value: unknown): FrameBackgroundState {
       ? raw.customImageUrl
       : null;
 
+  const meta = {
+    ...(typeof raw.customImageFileName === 'string' && raw.customImageFileName.trim()
+      ? { customImageFileName: raw.customImageFileName.trim() }
+      : {}),
+    ...(typeof raw.customImageFileType === 'string' && raw.customImageFileType.trim()
+      ? { customImageFileType: raw.customImageFileType.trim() }
+      : {}),
+    ...(typeof raw.customImageFileSize === 'number' &&
+    Number.isFinite(raw.customImageFileSize) &&
+    raw.customImageFileSize >= 0
+      ? { customImageFileSize: raw.customImageFileSize }
+      : {}),
+  };
+
   if (raw.presetId === 'custom' && customImageUrl) {
-    return { presetId: 'custom', customImageUrl };
+    return { presetId: 'custom', customImageUrl, ...meta };
   }
   if (
     typeof raw.presetId === 'string' &&
     FRAME_BACKGROUND_PRESETS.some((p) => p.id === raw.presetId)
   ) {
-    return { presetId: raw.presetId, customImageUrl };
+    return { presetId: raw.presetId, customImageUrl, ...meta };
   }
-  return { presetId: 'white', customImageUrl };
+  return { presetId: 'white', customImageUrl, ...meta };
 }
