@@ -20,11 +20,30 @@ function getInitial(title: string): string {
   return (match ? match[0] : trimmed[0]).toUpperCase();
 }
 
-function useSampledBackdropColor(imageUrl: string | undefined, fallbackHex: string): string {
-  const [sampled, setSampled] = useState<string>(fallbackHex);
+function hexToLuminance(hex: string): number {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return 0.15;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return 0.15;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function useSampledBackdropTheme(
+  imageUrl: string | undefined,
+  fallbackHex: string
+): { tint: string; isLight: boolean } {
+  const [theme, setTheme] = useState<{ tint: string; isLight: boolean }>(() => ({
+    tint: fallbackHex,
+    isLight: hexToLuminance(fallbackHex) > 0.58,
+  }));
 
   useEffect(() => {
-    setSampled(fallbackHex);
+    setTheme({
+      tint: fallbackHex,
+      isLight: hexToLuminance(fallbackHex) > 0.58,
+    });
     if (!imageUrl || typeof document === 'undefined') return;
     let cancelled = false;
     const img = new Image();
@@ -33,12 +52,12 @@ function useSampledBackdropColor(imageUrl: string | undefined, fallbackHex: stri
       if (cancelled) return;
       try {
         const canvas = document.createElement('canvas');
-        canvas.width = 12;
-        canvas.height = 12;
+        canvas.width = 16;
+        canvas.height = 16;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        ctx.drawImage(img, 0, 0, 12, 12);
-        const data = ctx.getImageData(0, 0, 12, 12).data;
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
         let r = 0;
         let g = 0;
         let b = 0;
@@ -51,12 +70,17 @@ function useSampledBackdropColor(imageUrl: string | undefined, fallbackHex: stri
           count++;
         }
         if (count > 0) {
-          setSampled(
-            `rgb(${Math.round(r / count)}, ${Math.round(g / count)}, ${Math.round(b / count)})`
-          );
+          const avgR = Math.round(r / count);
+          const avgG = Math.round(g / count);
+          const avgB = Math.round(b / count);
+          const luminance = (0.299 * avgR + 0.587 * avgG + 0.114 * avgB) / 255;
+          setTheme({
+            tint: `rgb(${avgR}, ${avgG}, ${avgB})`,
+            isLight: luminance > 0.58,
+          });
         }
       } catch {
-        // Cross-origin canvas read blocked — keep fallbackHex
+        // Cross-origin canvas read blocked — keep hex-derived fallback theme
       }
     };
     img.src = imageUrl;
@@ -65,7 +89,7 @@ function useSampledBackdropColor(imageUrl: string | undefined, fallbackHex: stri
     };
   }, [imageUrl, fallbackHex]);
 
-  return sampled;
+  return theme;
 }
 
 export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSectionProps) {
@@ -105,7 +129,10 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
     ? resolveArtwork(heroBackdropSong, 'large')
     : currentArtworkUrl;
   const showBackdropImg = Boolean(heroArtUrl && !failedArtUrls[heroArtUrl]);
-  const backdropTint = useSampledBackdropColor(heroArtUrl, heroBackdropSong.sleeveBg);
+  const { tint: backdropTint, isLight: isLightBackdrop } = useSampledBackdropTheme(
+    heroArtUrl,
+    heroBackdropSong.sleeveBg
+  );
 
   const progressRatio =
     durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0;
@@ -175,22 +202,30 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
   const heroCenterIndex = activeIndex < featuredCount ? activeIndex : 0;
 
   return (
-    <section className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-x-clip overflow-y-clip touch-pan-y select-none text-white">
-      {/* Full-bleed heavily blurred + darkened artwork backdrop that crossfades per song */}
+    <section
+      className={`relative min-h-[100dvh] w-full flex flex-col justify-between overflow-x-clip overflow-y-clip touch-pan-y select-none transition-colors duration-500 ${
+        isLightBackdrop ? 'text-[#141413]' : 'text-white'
+      }`}
+    >
+      {/* Full-bleed heavily blurred artwork backdrop that crossfades per song */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#0E0F12]"
+        className={`pointer-events-none absolute inset-0 z-0 overflow-hidden transition-colors duration-500 ${
+          isLightBackdrop ? 'bg-[#EFECE6]' : 'bg-[#0E0F12]'
+        }`}
       >
         <AnimatePresence mode="sync" initial={false}>
           <motion.div
             key={`hero-bg-${heroBackdropSong.id}`}
-            initial={{ opacity: 0, scale: 1.1 }}
+            initial={{ opacity: 0, scale: 1.08 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-0"
             style={{
-              background: `radial-gradient(ellipse 90% 75% at 50% 42%, ${heroBackdropSong.sleeveAccent}66 0%, ${backdropTint} 54%, #0B0C0F 100%)`,
+              background: isLightBackdrop
+                ? `radial-gradient(ellipse 90% 75% at 50% 42%, ${backdropTint} 0%, #F4F1EA 100%)`
+                : `radial-gradient(ellipse 90% 75% at 50% 42%, ${heroBackdropSong.sleeveAccent}66 0%, ${backdropTint} 54%, #0B0C0F 100%)`,
             }}
           >
             {showBackdropImg && heroArtUrl && (
@@ -201,18 +236,21 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
                 height={640}
                 decoding="async"
                 draggable={false}
-                className="absolute inset-0 w-full h-full object-cover scale-[1.32] blur-[52px] saturate-150 opacity-80"
+                className={`absolute inset-0 w-full h-full object-cover object-center scale-[1.28] blur-[46px] saturate-140 transition-opacity duration-500 ${
+                  isLightBackdrop ? 'opacity-72' : 'opacity-82'
+                }`}
               />
             )}
           </motion.div>
         </AnimatePresence>
 
-        {/* Soft dark vignette scrim so white controls and center card pop crisply */}
+        {/* Adaptive contrast scrim (frosted light on bright covers, atmospheric dark on dark covers) */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 transition-opacity duration-500"
           style={{
-            background:
-              'linear-gradient(180deg, rgba(10,11,14,0.52) 0%, rgba(10,11,14,0.28) 38%, rgba(10,11,14,0.68) 78%, rgba(10,11,14,0.88) 100%)',
+            background: isLightBackdrop
+              ? 'linear-gradient(180deg, rgba(246,243,237,0.58) 0%, rgba(246,243,237,0.34) 40%, rgba(246,243,237,0.72) 80%, rgba(246,243,237,0.88) 100%)'
+              : 'linear-gradient(180deg, rgba(10,11,14,0.52) 0%, rgba(10,11,14,0.28) 38%, rgba(10,11,14,0.68) 78%, rgba(10,11,14,0.88) 100%)',
           }}
         />
       </div>
@@ -221,21 +259,39 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
       <header className="relative z-30 w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-3.5 sm:py-5 flex items-center justify-between gap-4">
         <a
           href="#"
-          className="font-display text-lg sm:text-xl font-bold tracking-[0.04em] text-white whitespace-nowrap shrink-0 drop-shadow-sm hover:opacity-85 transition-opacity"
+          className={`font-display text-lg sm:text-xl font-bold tracking-[0.04em] whitespace-nowrap shrink-0 transition-colors duration-500 hover:opacity-80 ${
+            isLightBackdrop ? 'text-[#141413]' : 'text-white drop-shadow-sm'
+          }`}
         >
           VINYL FRAME
         </a>
 
-        <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-white/85">
-          <a href="#product" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
+        <nav
+          className={`hidden md:flex items-center gap-7 text-[13px] font-medium transition-colors duration-500 ${
+            isLightBackdrop ? 'text-[#141413]/80' : 'text-white/85'
+          }`}
+        >
+          <a
+            href="#product"
+            className={`transition-colors whitespace-nowrap shrink-0 ${
+              isLightBackdrop ? 'hover:text-[#141413]' : 'hover:text-white'
+            }`}
+          >
             Жаазны төрлүүд
           </a>
-          <a href="#details" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
+          <a
+            href="#details"
+            className={`transition-colors whitespace-nowrap shrink-0 ${
+              isLightBackdrop ? 'hover:text-[#141413]' : 'hover:text-white'
+            }`}
+          >
             Онцлог
           </a>
           <a
             href="#how-it-works"
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
+            className={`transition-colors whitespace-nowrap shrink-0 ${
+              isLightBackdrop ? 'hover:text-[#141413]' : 'hover:text-white'
+            }`}
           >
             Хэрхэн ажилладаг
           </a>
@@ -245,7 +301,11 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
           <button
             type="button"
             onClick={onOpenCustomizer}
-            className="hidden sm:inline-flex items-center justify-center rounded-full bg-white text-[#141413] px-5 py-2 text-xs font-bold hover:bg-[#F2EFE9] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+            className={`hidden sm:inline-flex items-center justify-center rounded-full px-5 py-2 text-xs font-bold transition-colors duration-500 whitespace-nowrap shrink-0 cursor-pointer shadow-sm ${
+              isLightBackdrop
+                ? 'bg-[#141413] text-[#F2EFE9] hover:bg-[#912822]'
+                : 'bg-white text-[#141413] hover:bg-[#F2EFE9]'
+            }`}
           >
             Жагсаалт үүсгэх
           </button>
@@ -253,7 +313,11 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
             type="button"
             aria-label="Цэс нээх"
             onClick={() => setMenuOpen((v) => !v)}
-            className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/25 backdrop-blur-md text-white cursor-pointer active:scale-95 transition-transform"
+            className={`md:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md cursor-pointer active:scale-95 transition-all duration-500 ${
+              isLightBackdrop
+                ? 'border-[#141413]/20 bg-white/60 text-[#141413]'
+                : 'border-white/25 bg-black/25 text-white'
+            }`}
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -268,26 +332,36 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="md:hidden absolute top-[60px] inset-x-4 z-40 rounded-2xl border border-white/22 bg-[#121418]/92 backdrop-blur-xl p-4 shadow-2xl flex flex-col gap-3 text-white"
+            className={`md:hidden absolute top-[60px] inset-x-4 z-40 rounded-2xl border backdrop-blur-xl p-4 shadow-2xl flex flex-col gap-3 ${
+              isLightBackdrop
+                ? 'border-black/15 bg-white/92 text-[#141413]'
+                : 'border-white/22 bg-[#121418]/92 text-white'
+            }`}
           >
             <a
               href="#product"
               onClick={() => setMenuOpen(false)}
-              className="py-2 text-sm font-medium border-b border-white/12"
+              className={`py-2 text-sm font-medium border-b ${
+                isLightBackdrop ? 'border-black/10' : 'border-white/12'
+              }`}
             >
               Жаазны төрлүүд
             </a>
             <a
               href="#details"
               onClick={() => setMenuOpen(false)}
-              className="py-2 text-sm font-medium border-b border-white/12"
+              className={`py-2 text-sm font-medium border-b ${
+                isLightBackdrop ? 'border-black/10' : 'border-white/12'
+              }`}
             >
               Онцлог
             </a>
             <a
               href="#how-it-works"
               onClick={() => setMenuOpen(false)}
-              className="py-2 text-sm font-medium border-b border-white/12"
+              className={`py-2 text-sm font-medium border-b ${
+                isLightBackdrop ? 'border-black/10' : 'border-white/12'
+              }`}
             >
               Хэрхэн ажилладаг
             </a>
@@ -308,10 +382,18 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
       {/* Center Stage: Title + 3D Coverflow Carousel + Player Controls + 'Жааз үзэх' */}
       <div className="relative z-10 flex-1 w-full flex flex-col items-center justify-center px-3 sm:px-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-1 gap-3.5 sm:gap-5">
         <div className="text-center space-y-1">
-          <h1 className="font-display font-bold uppercase tracking-[0.06em] text-white/95 drop-shadow-md text-[clamp(2rem,8.5vw,3.6rem)] leading-[0.92]">
+          <h1
+            className={`font-display font-bold uppercase tracking-[0.06em] text-[clamp(2rem,8.5vw,3.6rem)] leading-[0.92] transition-colors duration-500 ${
+              isLightBackdrop ? 'text-[#141413]' : 'text-white/95 drop-shadow-md'
+            }`}
+          >
             VINYL FRAME
           </h1>
-          <p className="text-[11px] sm:text-xs font-medium text-white/75">
+          <p
+            className={`text-[11px] sm:text-xs font-medium transition-colors duration-500 ${
+              isLightBackdrop ? 'text-[#141413]/75' : 'text-white/75'
+            }`}
+          >
             NFC винил дууны жааз
           </p>
         </div>
@@ -448,22 +530,38 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
               onClick={handleSeekBar}
               className="group relative h-4 flex items-center cursor-pointer"
             >
-              <div className="w-full h-1.5 rounded-full bg-white/25 overflow-hidden">
+              <div
+                className={`w-full h-1.5 rounded-full overflow-hidden transition-colors duration-500 ${
+                  isLightBackdrop ? 'bg-[#141413]/18' : 'bg-white/25'
+                }`}
+              >
                 <div
-                  className="h-full rounded-full bg-white transition-[width] duration-150"
+                  className={`h-full rounded-full transition-[width,background-color] duration-150 ${
+                    isLightBackdrop ? 'bg-[#141413]' : 'bg-white'
+                  }`}
                   style={{ width: `${progressRatio * 100}%` }}
                 />
               </div>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3 w-3 rounded-full bg-white shadow transition-transform group-hover:scale-125"
+                className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3 w-3 rounded-full shadow transition-all group-hover:scale-125 ${
+                  isLightBackdrop ? 'bg-[#141413]' : 'bg-white'
+                }`}
                 style={{ left: `${progressRatio * 100}%` }}
               />
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-semibold text-white/75 tabular-nums">
+            <div
+              className={`flex items-center justify-between text-[11px] font-semibold tabular-nums transition-colors duration-500 ${
+                isLightBackdrop ? 'text-[#141413]/80' : 'text-white/75'
+              }`}
+            >
               <span>{formatDuration(positionMs / 1000)}</span>
-              <span className="text-[10.5px] font-medium text-white/70">
+              <span
+                className={`text-[10.5px] font-medium transition-colors duration-500 ${
+                  isLightBackdrop ? 'text-[#141413]/72' : 'text-white/70'
+                }`}
+              >
                 {isBuffering && !isPlaying
                   ? 'Ачаалж байна...'
                   : isPlaying
@@ -481,7 +579,11 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
               data-player-control="true"
               onClick={prevTrack}
               aria-label="Өмнөх дуу"
-              className="h-11 w-11 rounded-full text-white/90 hover:text-white hover:bg-white/12 flex items-center justify-center transition-all active:scale-90 cursor-pointer"
+              className={`h-11 w-11 rounded-full flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
+                isLightBackdrop
+                  ? 'text-[#141413]/90 hover:text-[#141413] hover:bg-black/10'
+                  : 'text-white/90 hover:text-white hover:bg-white/12'
+              }`}
             >
               <SkipBack className="h-6 w-6 fill-current" />
             </button>
@@ -491,7 +593,11 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
               data-player-control="true"
               onClick={togglePlayPause}
               aria-label={isPlaying ? 'Түр зогсоох' : 'Тоглуулах'}
-              className="h-16 w-16 rounded-full bg-white text-[#141413] hover:bg-[#F2EFE9] shadow-[0_14px_34px_rgba(0,0,0,0.38)] flex items-center justify-center transition-all active:scale-92 cursor-pointer"
+              className={`h-16 w-16 rounded-full shadow-[0_14px_34px_rgba(0,0,0,0.32)] flex items-center justify-center transition-all duration-300 active:scale-92 cursor-pointer ${
+                isLightBackdrop
+                  ? 'bg-[#141413] text-[#F2EFE9] hover:bg-[#912822]'
+                  : 'bg-white text-[#141413] hover:bg-[#F2EFE9]'
+              }`}
             >
               {isBuffering && !isPlaying ? (
                 <Loader2 className="h-7 w-7 animate-spin" />
@@ -507,7 +613,11 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
               data-player-control="true"
               onClick={nextTrack}
               aria-label="Дараагийн дуу"
-              className="h-11 w-11 rounded-full text-white/90 hover:text-white hover:bg-white/12 flex items-center justify-center transition-all active:scale-90 cursor-pointer"
+              className={`h-11 w-11 rounded-full flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
+                isLightBackdrop
+                  ? 'text-[#141413]/90 hover:text-[#141413] hover:bg-black/10'
+                  : 'text-white/90 hover:text-white hover:bg-white/12'
+              }`}
             >
               <SkipForward className="h-6 w-6 fill-current" />
             </button>

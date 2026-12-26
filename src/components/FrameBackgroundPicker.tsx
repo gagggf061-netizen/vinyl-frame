@@ -1,17 +1,29 @@
 import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, ChevronDown, ImagePlus, RotateCcw } from 'lucide-react';
 import {
+  Check,
+  ChevronDown,
+  ImagePlus,
+  Minus,
+  Move,
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
+import { getFrameEffectiveInnerAspect } from '../data/catalog';
+import {
+  clampBackingOffset,
+  clampBackingScale,
   FRAME_BACKGROUND_PRESETS,
+  getCustomBackingTransformStyle,
   getFrameBackgroundLabel,
   getFrameBackgroundStyle,
-  isWhiteBackground,
 } from '../data/frameBackgrounds';
-import type { FrameBackgroundState } from '../types';
+import type { FrameBackgroundState, FrameProduct } from '../types';
 
 interface FrameBackgroundPickerProps {
   value: FrameBackgroundState;
   onChange: (next: FrameBackgroundState) => void;
+  frame?: FrameProduct;
 }
 
 /**
@@ -60,13 +72,51 @@ function compressImageToDataUrl(file: File, maxDimension = 1000, quality = 0.82)
   });
 }
 
-export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPickerProps) {
+export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroundPickerProps) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isEditingDrag, setIsEditingDrag] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const gestureRef = useRef<{
+    startDist: number;
+    startScale: number;
+    startMidX: number;
+    startMidY: number;
+    startOffsetX: number;
+    startOffsetY: number;
+    lastX: number;
+    lastY: number;
+  } | null>(null);
 
   const currentLabel = getFrameBackgroundLabel(value);
-  const isPlainWhite = isWhiteBackground(value);
+  const isCustomActive = value.presetId === 'custom' && Boolean(value.customImageUrl);
+  const currentScale = clampBackingScale(value.customImageScale);
+  const currentOffsetX = clampBackingOffset(value.customImageOffsetX, currentScale);
+  const currentOffsetY = clampBackingOffset(value.customImageOffsetY, currentScale);
+
+  const editorAspectRatio = (() => {
+    if (!frame) return '773 / 565';
+    const { w, h } = getFrameEffectiveInnerAspect(frame);
+    const iw = Math.max(10, w * (1 - (frame.innerMatte.left + frame.innerMatte.right) / 100));
+    const ih = Math.max(10, h * (1 - (frame.innerMatte.top + frame.innerMatte.bottom) / 100));
+    return `${iw.toFixed(1)} / ${ih.toFixed(1)}`;
+  })();
+
+  const applyTransform = (nextScale: number, nextX: number, nextY: number) => {
+    const safeScale = clampBackingScale(nextScale);
+    const safeX = clampBackingOffset(nextX, safeScale);
+    const safeY = clampBackingOffset(nextY, safeScale);
+    onChange({
+      ...value,
+      presetId: 'custom',
+      customImageScale: safeScale,
+      customImageOffsetX: safeX,
+      customImageOffsetY: safeY,
+    });
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -84,12 +134,95 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
         customImageFileName: file.name,
         customImageFileType: file.type || 'image/*',
         customImageFileSize: file.size,
+        customImageScale: 1,
+        customImageOffsetX: 0,
+        customImageOffsetY: 0,
       });
-      setNotice('Арын зураг шинэчлэгдлээ.');
+      setOpen(true);
+      setNotice('Зургаа чирж, томруулж байрлуулна уу.');
     } catch {
       setNotice('Зураг оруулж чадсангүй.');
     }
   };
+
+  const snapshotGesture = () => {
+    const pts = Array.from(pointersRef.current.values());
+    if (pts.length === 1) {
+      gestureRef.current = {
+        startDist: 0,
+        startScale: currentScale,
+        startMidX: pts[0].x,
+        startMidY: pts[0].y,
+        startOffsetX: currentOffsetX,
+        startOffsetY: currentOffsetY,
+        lastX: pts[0].x,
+        lastY: pts[0].y,
+      };
+    } else if (pts.length >= 2) {
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      gestureRef.current = {
+        startDist: Math.max(12, Math.hypot(dx, dy)),
+        startScale: currentScale,
+        startMidX: (pts[0].x + pts[1].x) / 2,
+        startMidY: (pts[0].y + pts[1].y) / 2,
+        startOffsetX: currentOffsetX,
+        startOffsetY: currentOffsetY,
+        lastX: (pts[0].x + pts[1].x) / 2,
+        lastY: (pts[0].y + pts[1].y) / 2,
+      };
+    } else {
+      gestureRef.current = null;
+    }
+  };
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isCustomActive) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setIsEditingDrag(true);
+    snapshotGesture();
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(e.pointerId) || !gestureRef.current || !stageRef.current) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    const rect = stageRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const pts = Array.from(pointersRef.current.values());
+    const g = gestureRef.current;
+
+    if (pts.length >= 2 && g.startDist > 0) {
+      const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const nextScale = clampBackingScale(g.startScale * (dist / g.startDist));
+      const dxPct = ((midX - g.startMidX) / rect.width) * 100;
+      const dyPct = ((midY - g.startMidY) / rect.height) * 100;
+      applyTransform(nextScale, g.startOffsetX + dxPct, g.startOffsetY + dyPct);
+    } else if (pts.length === 1) {
+      const dxPct = ((pts[0].x - g.startMidX) / rect.width) * 100;
+      const dyPct = ((pts[0].y - g.startMidY) / rect.height) * 100;
+      applyTransform(currentScale, g.startOffsetX + dxPct, g.startOffsetY + dyPct);
+    }
+  };
+
+  const handleStagePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size === 0) {
+      gestureRef.current = null;
+      setIsEditingDrag(false);
+    } else {
+      snapshotGesture();
+    }
+  };
+
+  const hasTransformChanged =
+    currentScale > 1.001 || Math.abs(currentOffsetX) > 0.05 || Math.abs(currentOffsetY) > 0.05;
 
   return (
     <div className="w-full rounded-2xl border border-black/12 bg-white shadow-sm overflow-hidden">
@@ -139,37 +272,121 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
             className="overflow-hidden border-t border-black/8"
           >
             <div className="p-4 space-y-4">
-              {/* Upload own picture & Reset to white buttons — large phone tap targets */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              {/* Upload own picture button */}
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex-1 min-w-[170px] inline-flex items-center justify-center gap-2 rounded-full bg-[#141413] hover:bg-[#912822] text-white px-5 py-3 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#141413] hover:bg-[#912822] text-white px-5 py-3 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <ImagePlus className="h-4 w-4 shrink-0" />
                   <span>Өөрийн зураг оруулах</span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChange({ presetId: 'white', customImageUrl: null });
-                    setNotice('Цагаан өнгө рүү буцаалаа.');
-                  }}
-                  disabled={isPlainWhite}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-                    isPlainWhite
-                      ? 'border-black/10 bg-[#F4F3EF] text-[#9A9A95] cursor-not-allowed'
-                      : 'border-black/20 bg-white text-[#141413] hover:border-[#912822] hover:text-[#912822] cursor-pointer'
-                  }`}
-                >
-                  <RotateCcw className="h-4 w-4 shrink-0" />
-                  <span>Цагаан болгох</span>
-                </button>
               </div>
 
-              {/* Saved custom photo quick re-select chip if available */}
-              {value.customImageUrl && (
+              {/* Interactive backing image pan & zoom editor when custom photo is selected */}
+              {isCustomActive && value.customImageUrl && (
+                <div className="rounded-2xl border border-[#912822]/25 bg-[#FAF8F4] p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141413]">
+                      <Move className="h-3.5 w-3.5 text-[#912822]" />
+                      <span>Зураг байрлуулах</span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#6B6B68] tabular-nums">
+                      {Math.round(currentScale * 100)}%
+                    </span>
+                  </div>
+
+                  {/* Interactive drag + pinch-zoom frame area (touch-action strictly on this box) */}
+                  <div
+                    ref={stageRef}
+                    onPointerDown={handleStagePointerDown}
+                    onPointerMove={handleStagePointerMove}
+                    onPointerUp={handleStagePointerEnd}
+                    onPointerCancel={handleStagePointerEnd}
+                    style={{ aspectRatio: editorAspectRatio }}
+                    className={`relative w-full overflow-hidden rounded-xl border-2 border-[#141413]/85 bg-[#141413] touch-none select-none ${
+                      isEditingDrag ? 'cursor-grabbing' : 'cursor-grab'
+                    }`}
+                  >
+                    <img
+                      src={value.customImageUrl}
+                      alt="Арын зураг тохируулах"
+                      draggable={false}
+                      style={getCustomBackingTransformStyle(value)}
+                      className="w-full h-full object-cover block pointer-events-none will-change-transform"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 border border-white/25 rounded-[10px]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center"
+                    >
+                      <span className="rounded-full bg-black/55 backdrop-blur-sm px-2.5 py-0.5 text-[10px] font-medium text-white/95">
+                        {currentScale <= 1.01
+                          ? 'Эхлээд томруулаад чирж байрлуулна уу'
+                          : 'Чирж зөөнө · Хоёр хуруугаар томруулна'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Zoom slider + +/- buttons */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyTransform(currentScale - 0.15, currentOffsetX, currentOffsetY)
+                      }
+                      disabled={currentScale <= 1.001}
+                      aria-label="Жижигрүүлэх"
+                      className="h-9 w-9 rounded-full border border-black/18 bg-white text-[#141413] hover:border-[#912822] hover:text-[#912822] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+
+                    <input
+                      type="range"
+                      min={1}
+                      max={3}
+                      step={0.05}
+                      value={currentScale}
+                      aria-label="Арын зургийн томруулалт"
+                      onChange={(e) =>
+                        applyTransform(Number(e.target.value), currentOffsetX, currentOffsetY)
+                      }
+                      className="flex-1 min-w-0 accent-[#912822] h-2 cursor-pointer"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyTransform(currentScale + 0.15, currentOffsetX, currentOffsetY)
+                      }
+                      disabled={currentScale >= 2.999}
+                      aria-label="Томруулах"
+                      className="h-9 w-9 rounded-full border border-black/18 bg-white text-[#141413] hover:border-[#912822] hover:text-[#912822] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+
+                    {hasTransformChanged && (
+                      <button
+                        type="button"
+                        onClick={() => applyTransform(1, 0, 0)}
+                        aria-label="Байрлал сэргээх"
+                        className="h-9 w-9 rounded-full border border-black/18 bg-white text-[#525250] hover:border-[#141413] hover:text-[#141413] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Saved custom photo quick re-select chip if another preset is currently active */}
+              {value.customImageUrl && !isCustomActive && (
                 <button
                   type="button"
                   onClick={() => {
@@ -180,11 +397,7 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
                     });
                     setNotice('Оруулсан зургаа сонголоо.');
                   }}
-                  className={`w-full flex items-center gap-3 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                    value.presetId === 'custom'
-                      ? 'border-[#912822] bg-[#912822]/6'
-                      : 'border-black/12 bg-[#FAF9F6] hover:border-black/30'
-                  }`}
+                  className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-black/12 bg-[#FAF9F6] hover:border-black/30 text-left transition-colors cursor-pointer"
                 >
                   <img
                     src={value.customImageUrl}
@@ -195,15 +408,10 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
                     <p className="text-sm font-semibold text-[#141413]">Өөрийн зураг</p>
                     <p className="text-xs text-[#525250]">Оруулсан зургаа ашиглах</p>
                   </div>
-                  {value.presetId === 'custom' && (
-                    <span className="h-6 w-6 rounded-full bg-[#912822] text-white flex items-center justify-center shrink-0">
-                      <Check className="h-3.5 w-3.5" />
-                    </span>
-                  )}
                 </button>
               )}
 
-              {/* Preset swatches grid — big tap targets for phone */}
+              {/* Preset swatches grid */}
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-[#525250]">Бэлэн дэвсгэрүүд</p>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -252,7 +460,7 @@ export function FrameBackgroundPicker({ value, onChange }: FrameBackgroundPicker
                 <p className="text-xs font-semibold text-[#912822]">{notice}</p>
               ) : (
                 <p className="text-xs text-[#525250] leading-relaxed">
-                  Сонгосон дэвсгэр зөвхөн жаазны доторх цагаан хэсэгт орно. Модон хүрээ болон оноосон дуутай дискнүүд өөрчлөгдөхгүй.
+                  Сонгосон дэвсгэр зөвхөн жаазны доторх хэсэгт орно. Модон хүрээ болон оноосон дуутай дискнүүд өөрчлөгдөхгүй.
                 </p>
               )}
             </div>

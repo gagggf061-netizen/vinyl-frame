@@ -75,6 +75,9 @@ export interface FrameBackgroundState {
   customImageFileName?: string;
   customImageFileType?: string;
   customImageFileSize?: number;
+  customImageScale?: number;   // 1..3 (default 1)
+  customImageOffsetX?: number; // % translation relative to matte width
+  customImageOffsetY?: number; // % translation relative to matte height
 }
 
 export interface FrameImageCrop {

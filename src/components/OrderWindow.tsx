@@ -4,14 +4,16 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Download,
-  ExternalLink,
-  FileJson,
   Loader2,
   Music,
 } from 'lucide-react';
 import { BLUE_VINYL_DISC_URL } from '../data/catalog';
-import { getFrameBackgroundLabel, getFrameBackgroundStyle } from '../data/frameBackgrounds';
+import {
+  clampBackingOffset,
+  clampBackingScale,
+  getFrameBackgroundLabel,
+  getFrameBackgroundStyle,
+} from '../data/frameBackgrounds';
 import {
   calculateFramePrice,
   formatMntPrice,
@@ -59,6 +61,9 @@ interface OrderBackingRecord {
   fileName: string;
   fileType: string;
   fileSize: number | null;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
 }
 
 function isSafeExternalUrl(url: string | null | undefined): url is string {
@@ -70,28 +75,6 @@ function sanitizeExportUrl(url: string | null | undefined): string {
   if (!url) return '';
   if (url.startsWith('blob:') || url.startsWith('data:')) return '';
   return url;
-}
-
-function csvEscape(value: string | number | boolean | null | undefined): string {
-  const raw = value === null || value === undefined ? '' : String(value);
-  // Neutralize spreadsheet formula prefixes while keeping URLs and normal text intact
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  if (/[",\n\r]/.test(safe)) {
-    return `"${safe.replace(/"/g, '""')}"`;
-  }
-  return safe;
-}
-
-function triggerFileDownload(content: string, filename: string, mimeType: string): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function formatBytes(bytes: number | null | undefined): string {
@@ -288,6 +271,13 @@ export function OrderWindow({
   const backingRecord = useMemo<OrderBackingRecord>(() => {
     const isUploadedCustom =
       frameBackground.presetId === 'custom' && Boolean(frameBackground.customImageUrl);
+    const scale = isUploadedCustom ? clampBackingScale(frameBackground.customImageScale) : 1;
+    const offsetX = isUploadedCustom
+      ? clampBackingOffset(frameBackground.customImageOffsetX, scale)
+      : 0;
+    const offsetY = isUploadedCustom
+      ? clampBackingOffset(frameBackground.customImageOffsetY, scale)
+      : 0;
     return {
       presetId: frameBackground.presetId,
       label: getFrameBackgroundLabel(frameBackground),
@@ -299,15 +289,11 @@ export function OrderWindow({
         isUploadedCustom && typeof frameBackground.customImageFileSize === 'number'
           ? frameBackground.customImageFileSize
           : null,
+      scale,
+      offsetX,
+      offsetY,
     };
   }, [frameBackground]);
-
-  const canDownloadBackingImage =
-    frameBackground.presetId === 'custom' &&
-    Boolean(
-      frameBackground.customImageUrl &&
-        !frameBackground.customImageUrl.startsWith('blob:')
-    );
 
   const structuredOrderSpec = useMemo(
     () => ({
@@ -352,7 +338,7 @@ export function OrderWindow({
           backingRecord.fileType ? `, ${backingRecord.fileType}` : ''
         }${backingRecord.fileSize ? `, ${formatBytes(backingRecord.fileSize)}` : ''}${
           backingRecord.imageUrl ? `, url=${backingRecord.imageUrl}` : ''
-        })`
+        }, scale=${backingRecord.scale}, offsetX=${backingRecord.offsetX}%, offsetY=${backingRecord.offsetY}%)`
       : `${backingRecord.label} [preset=${backingRecord.presetId}]`;
 
     const lines = [
@@ -378,87 +364,6 @@ export function OrderWindow({
       `Хаяг: ${orderDraft.address || '-'}`,
       buildOrderDetailText(),
     ].join('\n');
-  };
-
-  const handleDownloadCsv = () => {
-    const headers = [
-      'orderCode',
-      'slotIndex',
-      'status',
-      'title',
-      'artist',
-      'sourceType',
-      'spotifyTrackId',
-      'spotifyUrl',
-      'youtubeId',
-      'youtubeUrl',
-      'artworkUrl',
-      'mp3FileName',
-      'mp3FileType',
-      'mp3FileSize',
-      'hasCustomDiscLabel',
-      'discCount',
-      'frameVersion',
-      'material',
-      'totalPriceMnt',
-      'backingPresetId',
-      'backingLabel',
-      'backingImageUrl',
-      'backingFileName',
-      'backingFileType',
-      'backingFileSize',
-    ];
-
-    const rows = slotRecords.map((rec) =>
-      [
-        submittedCode || '',
-        rec.slotIndex,
-        rec.status,
-        rec.title,
-        rec.artist,
-        rec.sourceType,
-        rec.spotifyTrackId,
-        rec.spotifyUrl,
-        rec.youtubeId,
-        rec.youtubeUrl,
-        rec.artworkUrl,
-        rec.mp3FileName,
-        rec.mp3FileType,
-        rec.mp3FileSize ?? '',
-        rec.hasCustomDiscLabel ? 'yes' : 'no',
-        selectedFrame.discCount,
-        activeVersion.label,
-        activeMaterial.label,
-        pricing.totalPrice,
-        backingRecord.presetId,
-        backingRecord.label,
-        backingRecord.imageUrl,
-        backingRecord.fileName,
-        backingRecord.fileType,
-        backingRecord.fileSize ?? '',
-      ]
-        .map(csvEscape)
-        .join(',')
-    );
-
-    // UTF-8 BOM ensures Cyrillic characters open properly in Excel
-    const csv = `\uFEFF${headers.join(',')}\r\n${rows.join('\r\n')}\r\n`;
-    const fileSlug = submittedCode || `vinyl-frame-${selectedFrame.discCount}d`;
-    triggerFileDownload(csv, `${fileSlug}-songs.csv`, 'text/csv;charset=utf-8;');
-  };
-
-  const handleDownloadJson = () => {
-    const exportPayload = {
-      orderCode: submittedCode || null,
-      exportedAt: new Date().toISOString(),
-      ...structuredOrderSpec,
-    };
-    const fileSlug = submittedCode || `vinyl-frame-${selectedFrame.discCount}d`;
-    triggerFileDownload(
-      JSON.stringify(exportPayload, null, 2),
-      `${fileSlug}-order.json`,
-      'application/json;charset=utf-8;'
-    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -664,16 +569,6 @@ export function OrderWindow({
                   <strong className="font-semibold text-[#141413]">Арын зураг:</strong>{' '}
                   {backingRecord.label}
                 </span>
-                {canDownloadBackingImage && frameBackground.customImageUrl && (
-                  <a
-                    href={frameBackground.customImageUrl}
-                    download={backingRecord.fileName || 'backing-image.jpg'}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#912822] hover:underline shrink-0"
-                  >
-                    <Download className="h-3 w-3" />
-                    <span>Татах</span>
-                  </a>
-                )}
               </div>
             </div>
           </div>
@@ -716,92 +611,22 @@ export function OrderWindow({
                     </li>
                   );
                 }
-                const sourceText =
-                  rec.sourceType === 'spotify'
-                    ? rec.spotifyUrl || 'Spotify'
-                    : rec.sourceType === 'mp3'
-                      ? `${rec.mp3FileName}${
-                          rec.mp3FileSize ? ` (${formatBytes(rec.mp3FileSize)})` : ''
-                        }`
-                      : 'Демо';
                 return (
-                  <li key={i} className="flex items-start gap-2.5 leading-snug break-words">
+                  <li key={i} className="flex items-center gap-2.5 leading-snug">
                     <span className="font-bold tabular-nums text-[#912822] w-6 shrink-0">
                       {String(rec.slotIndex).padStart(2, '0')}.
                     </span>
-                    <span className="h-7 w-7 rounded-full overflow-hidden border border-black/15 shrink-0 mt-0.5">
+                    <span className="h-7 w-7 rounded-full overflow-hidden border border-black/15 shrink-0">
                       <AssignedDiscArtwork song={song} uploadedCoverUrl={uploadedCoverUrl} />
                     </span>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p>
-                        <span className="font-semibold">{rec.title}</span>
-                        <span className="text-[#525250]"> — {rec.artist}</span>
-                      </p>
-                      <p className="text-[11px] text-[#6B6B68] break-all">{sourceText}</p>
-                      {(isSafeExternalUrl(rec.spotifyUrl) ||
-                        isSafeExternalUrl(rec.youtubeUrl) ||
-                        isSafeExternalUrl(rec.artworkUrl)) && (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] font-semibold">
-                          {isSafeExternalUrl(rec.spotifyUrl) && (
-                            <a
-                              href={rec.spotifyUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#168A3E] hover:underline"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                              <span>Spotify</span>
-                            </a>
-                          )}
-                          {isSafeExternalUrl(rec.youtubeUrl) && (
-                            <a
-                              href={rec.youtubeUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#C4302B] hover:underline"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                              <span>YouTube</span>
-                            </a>
-                          )}
-                          {isSafeExternalUrl(rec.artworkUrl) && (
-                            <a
-                              href={rec.artworkUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#912822] hover:underline"
-                            >
-                              <Download className="h-3 w-3" />
-                              <span>Зураг татах</span>
-                            </a>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    <p className="min-w-0 flex-1 truncate">
+                      <span className="font-semibold">{rec.title}</span>
+                      <span className="text-[#525250]"> — {rec.artist}</span>
+                    </p>
                   </li>
                 );
               })}
             </ul>
-
-            {/* Download helpers for admin / customer */}
-            <div className="pt-2.5 border-t border-black/10 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleDownloadCsv}
-                className="inline-flex items-center gap-1.5 rounded-full border border-black/18 bg-white hover:border-[#141413] px-3.5 py-2 text-xs font-bold text-[#141413] transition-colors cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5 shrink-0" />
-                <span>Download song list (CSV)</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadJson}
-                className="inline-flex items-center gap-1.5 rounded-full border border-black/18 bg-white hover:border-[#141413] px-3.5 py-2 text-xs font-bold text-[#141413] transition-colors cursor-pointer"
-              >
-                <FileJson className="h-3.5 w-3.5 shrink-0" />
-                <span>JSON татах</span>
-              </button>
-            </div>
           </div>
         </div>
 
@@ -834,7 +659,7 @@ export function OrderWindow({
             )}
 
             <p className="text-sm text-[#454542] leading-relaxed">
-              Захиалга амжилттай илгээгдлээ. Та доорх товчуудаар захиалгын хураангуй, дууны жагсаалт болон зургуудын холбоосоо хадгалж авч болно.
+              Захиалга амжилттай илгээгдлээ. Манай баг тантай удахгүй холбогдож баталгаажуулна.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -845,22 +670,6 @@ export function OrderWindow({
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 <span>{copied ? 'Хууллаа' : 'Захиалга хуулах'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadCsv}
-                className="inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#141413] hover:border-[#141413] cursor-pointer"
-              >
-                <Download className="h-4 w-4" />
-                <span>CSV</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadJson}
-                className="inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#141413] hover:border-[#141413] cursor-pointer"
-              >
-                <FileJson className="h-4 w-4" />
-                <span>JSON</span>
               </button>
               <button
                 type="button"

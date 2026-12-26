@@ -185,6 +185,7 @@ function AppShell() {
   const [frameBackground, setFrameBackground] = useState<FrameBackgroundState>(() =>
     loadSavedFrameBackground()
   );
+  const [cleanView, setCleanView] = useState<boolean>(false);
 
   const selectedFrame = useMemo(
     () => FRAME_PRODUCTS.find((f) => f.id === selectedFrameId) || FRAME_PRODUCTS[0],
@@ -210,15 +211,51 @@ function AppShell() {
     document.getElementById('product')?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
-  const handleSelectFrame = useCallback((frameId: string) => {
-    if (!FRAME_PRODUCTS.some((f) => f.id === frameId)) return;
-    setSelectedFrameId(frameId);
-    try {
-      localStorage.setItem(SELECTED_FRAME_KEY, frameId);
-    } catch {
-      // Ignore
-    }
-  }, []);
+  const handleSelectFrame = useCallback(
+    (frameId: string) => {
+      const nextFrame = FRAME_PRODUCTS.find((f) => f.id === frameId);
+      if (!nextFrame || nextFrame.id === selectedFrameId) return;
+
+      // Gracefully carry over the first N assigned songs when switching to an empty frame count
+      setAssignmentsByFrame((prev) => {
+        const targetExisting = prev[nextFrame.id] || {};
+        const targetHasAny = Object.values(targetExisting).some(Boolean);
+        if (targetHasAny) return prev;
+
+        const sourceMap = prev[selectedFrameId] || {};
+        const sortedEntries = Object.entries(sourceMap)
+          .filter(([, song]) => Boolean(song))
+          .map(([k, song]) => [Number(k), song!] as const)
+          .sort((a, b) => a[0] - b[0]);
+
+        if (sortedEntries.length === 0) return prev;
+        const trimmed: DiscAssignments = {};
+        sortedEntries.slice(0, nextFrame.discCount).forEach(([, song], i) => {
+          trimmed[i] = song;
+        });
+        return {
+          ...prev,
+          [nextFrame.id]: trimmed,
+        };
+      });
+
+      setSelectedFrameId(frameId);
+      if (nextFrame.discCount === 6 && selectedVersion === 'bluetooth') {
+        setSelectedVersion('standard');
+        try {
+          localStorage.setItem(SELECTED_VERSION_KEY, 'standard');
+        } catch {
+          // Ignore
+        }
+      }
+      try {
+        localStorage.setItem(SELECTED_FRAME_KEY, frameId);
+      } catch {
+        // Ignore
+      }
+    },
+    [selectedFrameId, selectedVersion]
+  );
 
   const handleSelectVersion = useCallback((versionId: FrameVersionId) => {
     setSelectedVersion(versionId);
@@ -311,12 +348,16 @@ function AppShell() {
           >
             <SongPickerWindow
               selectedFrame={selectedFrame}
+              onSelectFrame={handleSelectFrame}
               assignments={currentAssignments}
               onUpdateAssignments={handleUpdateCurrentAssignments}
               uploadedCoverUrl={uploadedCoverUrl}
               onUploadCoverUrl={handleUploadCoverUrl}
               frameBackground={frameBackground}
               onChangeFrameBackground={handleChangeFrameBackground}
+              cleanView={cleanView}
+              onToggleCleanView={() => setCleanView((v) => !v)}
+              onSetCleanView={setCleanView}
               onBack={() => navigateTo('main')}
             />
           </motion.div>
@@ -366,6 +407,8 @@ function AppShell() {
                 assignments={currentAssignments}
                 uploadedCoverUrl={uploadedCoverUrl}
                 frameBackground={frameBackground}
+                cleanView={cleanView}
+                onToggleCleanView={() => setCleanView((v) => !v)}
                 onOpenSongsWindow={() => navigateTo('songs')}
                 onOpenOrderWindow={() => navigateTo('order')}
               />

@@ -6,6 +6,7 @@ import { FrameInnerBackgroundLayer } from './FrameInnerBackgroundLayer';
 interface FramePhotoStageProps {
   frame: FrameProduct;
   frameBackground: FrameBackgroundState;
+  cleanView?: boolean;
   outerRef?: Ref<HTMLDivElement>;
   className?: string;
   children: ReactNode;
@@ -21,6 +22,7 @@ interface FramePhotoStageProps {
 export function FramePhotoStage({
   frame,
   frameBackground,
+  cleanView = false,
   outerRef,
   className = '',
   children,
@@ -39,7 +41,11 @@ export function FramePhotoStage({
           className="w-full h-full object-fill block pointer-events-none"
         />
 
-        <FrameInnerBackgroundLayer frame={frame} background={frameBackground} />
+        <FrameInnerBackgroundLayer
+          frame={frame}
+          background={frameBackground}
+          cleanView={cleanView}
+        />
 
         {children}
       </div>

@@ -95,6 +95,28 @@ export function getFrameBackgroundLabel(bg: FrameBackgroundState): string {
   return getFrameBackgroundPreset(bg.presetId).label;
 }
 
+export function clampBackingScale(scale: number | undefined): number {
+  if (typeof scale !== 'number' || !Number.isFinite(scale)) return 1;
+  return Math.max(1, Math.min(3, Number(scale.toFixed(3))));
+}
+
+export function clampBackingOffset(offset: number | undefined, scale: number): number {
+  const safeScale = clampBackingScale(scale);
+  const maxOffset = Math.max(0, (safeScale - 1) * 50);
+  if (typeof offset !== 'number' || !Number.isFinite(offset)) return 0;
+  return Math.max(-maxOffset, Math.min(maxOffset, Number(offset.toFixed(2))));
+}
+
+export function getCustomBackingTransformStyle(bg: FrameBackgroundState): CSSProperties {
+  const scale = clampBackingScale(bg.customImageScale);
+  const x = clampBackingOffset(bg.customImageOffsetX, scale);
+  const y = clampBackingOffset(bg.customImageOffsetY, scale);
+  return {
+    transform: `translate3d(${x}%, ${y}%, 0) scale(${scale})`,
+    transformOrigin: 'center center',
+  };
+}
+
 export function getFrameBackgroundStyle(bg: FrameBackgroundState): CSSProperties {
   if (bg.presetId === 'custom' && bg.customImageUrl) {
     return {
@@ -119,6 +141,10 @@ export function sanitizeFrameBackground(value: unknown): FrameBackgroundState {
       ? raw.customImageUrl
       : null;
 
+  const customImageScale = clampBackingScale(raw.customImageScale);
+  const customImageOffsetX = clampBackingOffset(raw.customImageOffsetX, customImageScale);
+  const customImageOffsetY = clampBackingOffset(raw.customImageOffsetY, customImageScale);
+
   const meta = {
     ...(typeof raw.customImageFileName === 'string' && raw.customImageFileName.trim()
       ? { customImageFileName: raw.customImageFileName.trim() }
@@ -131,6 +157,9 @@ export function sanitizeFrameBackground(value: unknown): FrameBackgroundState {
     raw.customImageFileSize >= 0
       ? { customImageFileSize: raw.customImageFileSize }
       : {}),
+    customImageScale,
+    customImageOffsetX,
+    customImageOffsetY,
   };
 
   if (raw.presetId === 'custom' && customImageUrl) {

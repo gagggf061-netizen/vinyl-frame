@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertCircle, Music, ShoppingBag } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Music, ShoppingBag } from 'lucide-react';
 import {
   BLUE_VINYL_DISC_URL,
   FRAME_PRODUCTS,
@@ -31,6 +31,8 @@ interface FrameShowcaseMainProps {
   assignments: DiscAssignments;
   uploadedCoverUrl: string | null;
   frameBackground: FrameBackgroundState;
+  cleanView: boolean;
+  onToggleCleanView: () => void;
   onOpenSongsWindow: () => void;
   onOpenOrderWindow: () => void;
   isSitePlaying?: boolean;
@@ -46,6 +48,8 @@ export function FrameShowcaseMain({
   assignments,
   uploadedCoverUrl,
   frameBackground,
+  cleanView,
+  onToggleCleanView,
   onOpenSongsWindow,
   onOpenOrderWindow,
   isSitePlaying = false,
@@ -117,7 +121,20 @@ export function FrameShowcaseMain({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="tabular-nums text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full bg-white border border-black/15 text-[#141413]">
+            <button
+              type="button"
+              onClick={onToggleCleanView}
+              aria-pressed={cleanView}
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border transition-colors cursor-pointer whitespace-nowrap ${
+                cleanView
+                  ? 'bg-[#141413] text-white border-[#141413]'
+                  : 'bg-white text-[#141413] border-black/15 hover:border-[#912822] hover:text-[#912822]'
+              }`}
+            >
+              {cleanView ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              <span>Цэвэр харах</span>
+            </button>
+            <span className="tabular-nums text-xs sm:text-sm font-bold px-3 py-1.5 rounded-full bg-white border border-black/15 text-[#141413]">
               {assignedCount}/{selectedFrame.discCount}
             </span>
           </div>
@@ -151,10 +168,11 @@ export function FrameShowcaseMain({
           <FramePhotoStage
             frame={selectedFrame}
             frameBackground={frameBackground}
+            cleanView={cleanView}
             className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.008]`}
           >
 
-            {/* Big disc visual overlay */}
+            {/* Big disc visual overlay (keeps spinning when playing) */}
             <div
               aria-hidden="true"
               style={{
@@ -168,31 +186,34 @@ export function FrameShowcaseMain({
                 src={BLUE_VINYL_DISC_URL}
                 alt=""
                 draggable={false}
-                className="w-full h-full object-cover rounded-full scale-[1.06]"
+                className={`w-full h-full object-cover rounded-full scale-[1.06] ${
+                  isSitePlaying ? 'animate-vinyl-play' : ''
+                }`}
               />
             </div>
 
-            {/* Reflect all disc spots: blank silver vinyl when empty, clean artwork (NO text) when assigned */}
-            {selectedFrame.smallDiscs.map((spot, idx) => {
-              const assigned = assignments[idx];
-              return (
-                <div
-                  key={`${selectedFrame.id}-preview-${idx}`}
-                  style={{
-                    left: `${spot.cx}%`,
-                    top: `${spot.cy}%`,
-                    width: `${spot.width}%`,
-                  }}
-                  className="absolute z-10 aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden pointer-events-none flex items-center justify-center"
-                >
-                  {assigned ? (
-                    <AssignedDiscArtwork song={assigned} uploadedCoverUrl={uploadedCoverUrl} />
-                  ) : (
-                    <BlankVinylDisc />
-                  )}
-                </div>
-              );
-            })}
+            {/* Reflect all disc spots when cleanView is OFF */}
+            {!cleanView &&
+              selectedFrame.smallDiscs.map((spot, idx) => {
+                const assigned = assignments[idx];
+                return (
+                  <div
+                    key={`${selectedFrame.id}-preview-${idx}`}
+                    style={{
+                      left: `${spot.cx}%`,
+                      top: `${spot.cy}%`,
+                      width: `${spot.width}%`,
+                    }}
+                    className="absolute z-10 aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden pointer-events-none flex items-center justify-center"
+                  >
+                    {assigned ? (
+                      <AssignedDiscArtwork song={assigned} uploadedCoverUrl={uploadedCoverUrl} />
+                    ) : (
+                      <BlankVinylDisc />
+                    )}
+                  </div>
+                );
+              })}
           </FramePhotoStage>
         </motion.button>
 

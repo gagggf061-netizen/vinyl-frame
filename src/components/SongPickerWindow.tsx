@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ImagePlus, Play, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Check, Eye, EyeOff, ImagePlus, Play, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
-import { buildWaveform, UNIFIED_FRAME_OUTER_CLASS } from '../data/catalog';
+import { buildWaveform, FRAME_PRODUCTS, UNIFIED_FRAME_OUTER_CLASS } from '../data/catalog';
 import {
   CATALOG_TOTAL_COUNT,
   GENRE_ORDER,
@@ -23,12 +23,16 @@ type DropTarget = 'big' | number | null;
 
 interface SongPickerWindowProps {
   selectedFrame: FrameProduct;
+  onSelectFrame: (frameId: string) => void;
   assignments: DiscAssignments;
   onUpdateAssignments: (next: DiscAssignments) => void;
   uploadedCoverUrl: string | null;
   onUploadCoverUrl: (url: string | null) => void;
   frameBackground: FrameBackgroundState;
   onChangeFrameBackground: (next: FrameBackgroundState) => void;
+  cleanView: boolean;
+  onToggleCleanView: () => void;
+  onSetCleanView: (next: boolean) => void;
   onBack: () => void;
 }
 
@@ -198,11 +202,15 @@ function RoundSongDisc({
 
 export function SongPickerWindow({
   selectedFrame,
+  onSelectFrame,
   assignments,
   onUpdateAssignments,
   uploadedCoverUrl,
   frameBackground,
   onChangeFrameBackground,
+  cleanView,
+  onToggleCleanView,
+  onSetCleanView,
   onBack,
 }: SongPickerWindowProps) {
   const {
@@ -213,8 +221,10 @@ export function SongPickerWindow({
   } = useGlobalPlayer();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeGenre, setActiveGenre] = useState<string>('Бүгд');
   const [uploadedSongs, setUploadedSongs] = useState<Song[]>(() => loadSavedMp3s());
   const [placingSong, setPlacingSong] = useState<Song | null>(null);
+  const [pendingRemoveSlot, setPendingRemoveSlot] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editingVinylSong, setEditingVinylSong] = useState<Song | null>(null);
 
@@ -288,17 +298,24 @@ export function SongPickerWindow({
     };
   }, []);
 
-  // Cancel placement mode on Escape key
+  // Clear pending remove confirmation when frame disc count changes
   useEffect(() => {
-    if (!placingSong) return;
+    setPendingRemoveSlot(null);
+    setPlacingSong(null);
+  }, [selectedFrame.id]);
+
+  // Cancel placement or remove confirmation on Escape key
+  useEffect(() => {
+    if (!placingSong && pendingRemoveSlot === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setPlacingSong(null);
+        setPendingRemoveSlot(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [placingSong]);
+  }, [placingSong, pendingRemoveSlot]);
 
   // Persist uploaded MP3 metadata (strip blob URLs)
   useEffect(() => {
@@ -532,7 +549,6 @@ export function SongPickerWindow({
     fromSlot = false
   ) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if ((e.target as Element | null)?.closest('[data-slot-remove]')) return;
     pointerPosRef.current = { x: e.clientX, y: e.clientY };
 
     const pending: PendingDrag = {
@@ -594,7 +610,7 @@ export function SongPickerWindow({
 
     if (!hasEmptySlot) {
       setPlacingSong(null);
-      showNotice(`Бүх ${count} диск дүүрсэн байна — × дарж суллана уу`);
+      showNotice(`Бүх ${count} диск дүүрсэн байна — диск дээр дарж устгана уу`);
       return;
     }
 
@@ -604,6 +620,8 @@ export function SongPickerWindow({
       return;
     }
 
+    setPendingRemoveSlot(null);
+    if (cleanView) onSetCleanView(false);
     setPlacingSong(song);
     window.requestAnimationFrame(() => {
       frameSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -630,6 +648,7 @@ export function SongPickerWindow({
       [slotIdx]: enriched,
     });
     setPlacingSong(null);
+    setPendingRemoveSlot(null);
     triggerSnap(slotIdx);
 
     if (labelOverride) {
@@ -652,13 +671,18 @@ export function SongPickerWindow({
         return;
       }
     }
-    showNotice(`Бүх ${count} диск дүүрсэн байна — × дарж суллана уу`);
+    showNotice(`Бүх ${count} диск дүүрсэн байна — диск дээр дарж устгана уу`);
   };
 
-  const removeSlot = (slotIdx: number) => {
+  const confirmRemoveSlot = (slotIdx: number) => {
+    const removedTitle = assignments[slotIdx]?.title;
     const next: DiscAssignments = { ...assignments };
     delete next[slotIdx];
     onUpdateAssignments(next);
+    setPendingRemoveSlot(null);
+    if (removedTitle) {
+      showNotice(`"${removedTitle}" жаазнаас хасагдлаа`);
+    }
   };
 
   const handleSlotClick = (slotIdx: number) => {
@@ -676,7 +700,8 @@ export function SongPickerWindow({
     }
 
     if (existing) {
-      startSongPlayback(existing);
+      // Tap-to-remove with lightweight confirmation (no visible × badge on discs)
+      setPendingRemoveSlot((prev) => (prev === slotIdx ? null : slotIdx));
     }
   };
 
@@ -710,6 +735,11 @@ export function SongPickerWindow({
       .filter(([, songs]) => songs.length > 0)
       .map(([genre, songs]) => ({ genre, songs }));
   }, [normalizedQuery]);
+
+  const visibleGenreGroups = useMemo<GenreGroup[]>(() => {
+    if (activeGenre === 'Бүгд' || normalizedQuery) return genreGroups;
+    return genreGroups.filter((g) => g.genre === activeGenre);
+  }, [genreGroups, activeGenre, normalizedQuery]);
 
   const totalMatchedCount =
     filteredMp3s.length + genreGroups.reduce((sum, g) => sum + g.songs.length, 0);
@@ -875,8 +905,8 @@ export function SongPickerWindow({
           </div>
         )}
 
-        {/* 1) LARGE REAL FRAME PHOTO WITH BACKLIGHT GLOW, DISCS, & TAP-TO-PLACE HIGHLIGHTS */}
-        <section ref={frameSectionRef} className="space-y-2 scroll-mt-16">
+        {/* 1) LARGE REAL FRAME PHOTO WITH BACKLIGHT GLOW, CLEAN VIEW, & TAP-TO-REMOVE DISCS (NO × BADGES) */}
+        <section ref={frameSectionRef} className="space-y-2.5 scroll-mt-16">
           <div className="relative w-full mx-auto">
             {/* Warm backlight glow while playing */}
             <div
@@ -894,14 +924,14 @@ export function SongPickerWindow({
               outerRef={frameBoxRef}
               frame={selectedFrame}
               frameBackground={frameBackground}
+              cleanView={cleanView}
               className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none transition-shadow duration-500 ${
                 isPlayingNow
                   ? 'shadow-[0_0_28px_rgba(255,180,76,0.72),0_18px_46px_rgba(0,0,0,0.28)]'
                   : 'shadow-[0_18px_42px_rgba(0,0,0,0.2)]'
               } ${activeDrag || placingSong ? 'ring-2 ring-[#912822]/55' : ''}`}
             >
-
-              {/* Big spinning vinyl disc (spins honestly while playing) */}
+              {/* Big spinning vinyl disc (always visible and spins honestly while playing) */}
               <div
                 ref={bigDiscElRef}
                 style={{
@@ -920,109 +950,186 @@ export function SongPickerWindow({
                 />
               </div>
 
-              {/* Small discs overlaid on frame photo */}
-              {selectedFrame.smallDiscs.map((spot, idx) => {
-                const assigned = assignments[idx];
-                const isHover = hoverTarget === idx;
-                const isPlacementTarget = Boolean(placingSong && !assigned);
-                const isSnapping = snappingSlot === idx;
+              {/* Small discs overlaid on frame photo (hidden when cleanView is ON; ZERO × badges) */}
+              {!cleanView &&
+                selectedFrame.smallDiscs.map((spot, idx) => {
+                  const assigned = assignments[idx];
+                  const isHover = hoverTarget === idx;
+                  const isPlacementTarget = Boolean(placingSong && !assigned);
+                  const isSnapping = snappingSlot === idx;
+                  const isPendingRemove = pendingRemoveSlot === idx;
 
-                return (
-                  <div
-                    key={`${selectedFrame.id}-slot-${idx}`}
-                    ref={(el) => {
-                      slotElsRef.current[idx] = el;
-                    }}
-                    style={{
-                      left: `${spot.cx}%`,
-                      top: `${spot.cy}%`,
-                      width: `${spot.width}%`,
-                    }}
-                    className={`absolute z-10 aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center transition-transform duration-200 ${
-                      isHover
-                        ? 'scale-112 z-20 ring-3 ring-[#912822]'
-                        : isPlacementTarget
-                          ? 'scale-108 z-20 ring-3 ring-[#912822] shadow-[0_0_0_4px_rgba(255,196,102,0.75)] animate-pulse'
-                          : activeDrag && !assigned
-                            ? 'ring-2 ring-[#D99B3D]'
-                            : ''
-                    } ${isSnapping ? 'scale-110' : ''}`}
-                  >
-                    {assigned ? (
-                      <>
+                  return (
+                    <div
+                      key={`${selectedFrame.id}-slot-${idx}`}
+                      ref={(el) => {
+                        slotElsRef.current[idx] = el;
+                      }}
+                      style={{
+                        left: `${spot.cx}%`,
+                        top: `${spot.cy}%`,
+                        width: `${spot.width}%`,
+                      }}
+                      className={`absolute z-10 aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center transition-transform duration-200 ${
+                        isHover
+                          ? 'scale-112 z-20 ring-3 ring-[#912822]'
+                          : isPendingRemove
+                            ? 'scale-108 z-20 ring-3 ring-[#912822] shadow-[0_0_0_4px_rgba(145,40,34,0.28)]'
+                            : isPlacementTarget
+                              ? 'scale-108 z-20 ring-3 ring-[#912822] shadow-[0_0_0_4px_rgba(255,196,102,0.75)] animate-pulse'
+                              : activeDrag && !assigned
+                                ? 'ring-2 ring-[#D99B3D]'
+                                : ''
+                      } ${isSnapping ? 'scale-110' : ''}`}
+                    >
+                      {assigned ? (
                         <button
                           type="button"
                           onPointerDown={(e) => beginDiscDrag(e, assigned, idx, true)}
-                          onClick={() => handleSlotClick(idx)}
-                          aria-label={assigned.title}
-                          className="touch-none w-full h-full rounded-full overflow-hidden cursor-grab active:cursor-grabbing focus:outline-none"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSlotClick(idx);
+                          }}
+                          aria-label={`${assigned.title} — дарж устгана`}
+                          className="touch-none w-full h-full rounded-full overflow-hidden cursor-pointer active:cursor-grabbing focus:outline-none focus-visible:ring-3 focus-visible:ring-[#912822]"
                         >
                           <AssignedDiscArtwork
                             song={assigned}
                             uploadedCoverUrl={uploadedCoverUrl}
                           />
                         </button>
+                      ) : (
                         <button
                           type="button"
-                          data-slot-remove="true"
+                          data-empty-slot="true"
                           onClick={(e) => {
                             e.stopPropagation();
-                            removeSlot(idx);
+                            handleSlotClick(idx);
                           }}
-                          aria-label={`${assigned.title} устгах`}
-                          className="absolute -top-1 -right-1 z-30 h-5 w-5 rounded-full bg-white hover:bg-[#FEE2E2] text-[#141413] hover:text-[#912822] border border-black/20 shadow flex items-center justify-center cursor-pointer"
+                          aria-label={
+                            placingSong
+                              ? `Энд тавих — диск ${idx + 1}`
+                              : `Хоосон диск ${idx + 1}`
+                          }
+                          className="relative w-full h-full rounded-full overflow-hidden cursor-pointer focus:outline-none flex items-center justify-center"
                         >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        data-empty-slot="true"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleSlotClick(idx);
-                        }}
-                        aria-label={
-                          placingSong
-                            ? `Энд тавих — диск ${idx + 1}`
-                            : `Хоосон диск ${idx + 1}`
-                        }
-                        className="relative w-full h-full rounded-full overflow-hidden cursor-pointer focus:outline-none flex items-center justify-center"
-                      >
-                        <BlankVinylDisc />
-                        {isPlacementTarget && (
-                          <span className="pointer-events-none absolute inset-0 rounded-full bg-[#912822]/78 flex flex-col items-center justify-center text-white leading-none px-0.5">
-                            <Plus className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.8]" />
-                            <span className="hidden sm:block text-[8px] font-bold mt-0.5">
-                              Энд тавих
+                          <BlankVinylDisc />
+                          {isPlacementTarget && (
+                            <span className="pointer-events-none absolute inset-0 rounded-full bg-[#912822]/78 flex flex-col items-center justify-center text-white leading-none px-0.5">
+                              <Plus className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.8]" />
+                              <span className="hidden sm:block text-[8px] font-bold mt-0.5">
+                                Энд тавих
+                              </span>
                             </span>
-                          </span>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
             </FramePhotoStage>
           </div>
 
-          {placingSong ? (
+          {/* Inline lightweight confirmation bar when tapping an assigned disc to remove */}
+          {pendingRemoveSlot !== null && assignments[pendingRemoveSlot] ? (
+            <div
+              role="alertdialog"
+              aria-label="Дуу устгах баталгаажуулалт"
+              className="rounded-2xl border border-[#912822]/30 bg-white px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2.5"
+            >
+              <p className="text-xs sm:text-sm font-semibold text-[#141413] min-w-0 flex-1">
+                “{assignments[pendingRemoveSlot]!.title}” дууг жаазнаас устгах уу?
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPendingRemoveSlot(null)}
+                  className="rounded-full border border-black/18 bg-[#F4F3EF] px-3.5 py-1.5 text-xs font-bold text-[#141413] hover:bg-[#E8E6E0] cursor-pointer"
+                >
+                  Болих
+                </button>
+                <button
+                  type="button"
+                  onClick={() => confirmRemoveSlot(pendingRemoveSlot)}
+                  className="rounded-full bg-[#912822] hover:bg-[#761E19] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
+                >
+                  Устгах
+                </button>
+              </div>
+            </div>
+          ) : placingSong ? (
             <div className="rounded-2xl border border-[#912822]/35 bg-[#912822]/10 px-3.5 py-2 text-center text-xs sm:text-sm font-bold text-[#912822]">
               “{placingSong.title}” — гэрэлтсэн хоосон диск дээр дарж байрлуулна уу
             </div>
           ) : (
             <p className="text-center text-xs text-[#525250]">
-              Дискээ чирж жааз руу оруулах эсвэл “Сонгох” товч дарна уу
+              {cleanView
+                ? 'Цэвэр харах горим асаалттай — жижиг дискнүүд нуугдсан'
+                : 'Дискээ чирж оруулна · Диск дээр дарж устгана'}
             </p>
           )}
+
+          {/* Clean View toggle + Synced 6 / 9 / 12 / 16 Disc Count Selector */}
+          <div className="rounded-2xl border border-black/10 bg-white p-3 sm:p-3.5 flex flex-col gap-3 shadow-xs">
+            <div className="flex items-center justify-between gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-[#525250]">Дискний тоо</span>
+                <span className="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full bg-[#F4F3EF] text-[#912822]">
+                  Сонгосон: {assignedCount}/{selectedFrame.discCount}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingRemoveSlot(null);
+                  setPlacingSong(null);
+                  onToggleCleanView();
+                }}
+                aria-pressed={cleanView}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  cleanView
+                    ? 'bg-[#141413] text-white border-[#141413]'
+                    : 'bg-[#F7F5F0] text-[#141413] border-black/15 hover:border-[#912822] hover:text-[#912822]'
+                }`}
+              >
+                {cleanView ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                <span>Цэвэр харах</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Дискний тоо сонгох">
+              {FRAME_PRODUCTS.map((frame) => {
+                const active = frame.id === selectedFrame.id;
+                return (
+                  <button
+                    key={frame.id}
+                    type="button"
+                    onClick={() => onSelectFrame(frame.id)}
+                    aria-pressed={active}
+                    className={`h-10 rounded-full text-sm font-bold border transition-colors cursor-pointer tabular-nums ${
+                      active
+                        ? 'bg-[#141413] text-white border-[#141413]'
+                        : 'bg-[#FAF9F6] text-[#141413] border-black/15 hover:border-[#912822] hover:text-[#912822]'
+                    }`}
+                  >
+                    {frame.discCount}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </section>
 
-        {/* 2) BACKING PICTURE — 'Арын зураг солих' (ONLY inside song window) */}
-        <FrameBackgroundPicker value={frameBackground} onChange={onChangeFrameBackground} />
+        {/* 2) BACKING PICTURE EDITOR ('Арын зураг солих' with drag/pinch/slider/+/-) */}
+        <FrameBackgroundPicker
+          value={frameBackground}
+          onChange={onChangeFrameBackground}
+          frame={selectedFrame}
+        />
 
-        {/* 3) SEARCH + MULTI-MP3 UPLOAD */}
-        <section className="space-y-1.5">
+        {/* 3) SEARCH + MULTI-MP3 UPLOAD + GENRE CHIPS (placed lower right above the song list) */}
+        <section className="space-y-2.5 pt-1">
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex-1 min-w-0 h-11 rounded-full bg-white border border-black/14 px-3.5 flex items-center gap-2 focus-within:border-[#141413] transition-colors">
               <Search className="h-4 w-4 text-[#6B6B68] shrink-0" />
@@ -1072,50 +1179,102 @@ export function SongPickerWindow({
               </button>
             )}
           </div>
+
+          {/* Genre quick-filter chips */}
+          {!normalizedQuery && genreGroups.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll">
+              {['Бүгд', ...genreGroups.map((g) => g.genre)].map((label) => {
+                const active = activeGenre === label;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setActiveGenre(label)}
+                    className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#141413] border-[#141413] text-white'
+                        : 'bg-white border-black/14 text-[#454542] hover:border-[#912822] hover:text-[#912822]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
-        {/* 4) UPLOADED MP3 ROW ('Миний MP3') */}
+        {/* 4) UPLOADED MP3 LIST ('Миний MP3') — spacious horizontal rows */}
         {filteredMp3s.length > 0 && (
           <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm sm:text-base font-bold text-[#141413]">Миний MP3</h2>
               <span className="text-[11px] font-medium text-[#6B6B68] tabular-nums">
-                {filteredMp3s.length} {filteredMp3s.length > 1 ? '· →' : ''}
+                {filteredMp3s.length} дуу
               </span>
             </div>
 
-            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll">
+            <div className="space-y-2.5">
               {filteredMp3s.map((song) => {
                 const isActive = isSameSong(playingSong, song);
                 const assigned = isSongAssigned(song);
                 return (
                   <article
                     key={song.id}
-                    className="snap-start shrink-0 w-[156px] sm:w-[168px] flex flex-col items-center gap-1.5 rounded-2xl border border-black/10 bg-white p-2.5 shadow-xs"
+                    className="w-full flex items-center gap-3 rounded-2xl border border-black/10 bg-white p-3 shadow-xs min-w-0"
                   >
                     <div
                       onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
-                      className="relative w-full aspect-square p-0.5 cursor-grab active:cursor-grabbing"
+                      className="relative w-14 h-14 shrink-0 cursor-grab active:cursor-grabbing"
                     >
                       <RoundSongDisc
                         song={song}
                         artworkUrl={resolveArtwork(song)}
+                        sizeClass="w-14 h-14"
                         spinning={isActive && isPlayingNow}
                         selected={assigned}
                         active={isActive}
                       />
                     </div>
 
-                    <p className="w-full text-[12.5px] font-bold text-[#141413] leading-snug text-center line-clamp-2 break-words min-h-[2.4em]">
-                      {song.title}
-                    </p>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-sm font-bold text-[#141413] leading-snug line-clamp-2 break-words">
+                        {song.title}
+                      </p>
+                      <p className="text-xs font-medium text-[#6B6B68] truncate">
+                        {song.artist}
+                      </p>
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingVinylSong(song)}
+                          aria-label="Зураг тохируулах"
+                          className="h-7 px-2.5 rounded-full border border-black/12 bg-[#FAF9F6] text-[11px] font-semibold text-[#525250] hover:text-[#141413] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ImagePlus className="h-3 w-3" />
+                          <span>Зураг</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMp3(song.id)}
+                          aria-label="Устгах"
+                          className="h-7 w-7 rounded-full border border-black/12 bg-[#FAF9F6] hover:bg-[#FEE2E2] hover:text-[#912822] text-[#525250] flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
 
-                    <div className="w-full flex items-center justify-center gap-1.5">
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => startSongPlayback(song)}
                         aria-label={`${song.title} тоглуулах`}
-                        className="h-8 w-8 rounded-full bg-[#141413] hover:bg-[#912822] text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                        className={`h-9 w-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                          isActive && isPlayingNow
+                            ? 'bg-[#912822] text-white'
+                            : 'bg-[#141413] hover:bg-[#912822] text-white'
+                        }`}
                       >
                         <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                       </button>
@@ -1127,28 +1286,9 @@ export function SongPickerWindow({
                           e.stopPropagation();
                           beginTapToPlace(song);
                         }}
-                        className="flex-1 min-w-0 h-8 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-[11px] font-bold px-2 whitespace-nowrap transition-colors cursor-pointer"
+                        className="h-9 px-3.5 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
                       >
                         Сонгох
-                      </button>
-                    </div>
-
-                    <div className="w-full flex items-center justify-center gap-1.5 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setEditingVinylSong(song)}
-                        aria-label="Зураг тохируулах"
-                        className="h-7 flex-1 rounded-full border border-black/12 bg-white text-[#525250] hover:text-[#141413] flex items-center justify-center cursor-pointer"
-                      >
-                        <ImagePlus className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMp3(song.id)}
-                        aria-label="Устгах"
-                        className="h-7 flex-1 rounded-full border border-black/12 bg-white hover:bg-[#FEE2E2] hover:text-[#912822] text-[#525250] flex items-center justify-center cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </article>
@@ -1158,7 +1298,7 @@ export function SongPickerWindow({
           </section>
         )}
 
-        {/* 5) ALL VERIFIED MONGOLIAN SONGS GROUPED BY GENRE, SIDEWAYS-SCROLLING ROWS */}
+        {/* 5) ALL VERIFIED MONGOLIAN SONGS — spacious horizontal row cards scrolling vertically */}
         {genreGroups.length === 0 && filteredMp3s.length === 0 ? (
           <div className="rounded-2xl border border-black/10 bg-white p-6 text-center space-y-1.5">
             <p className="text-sm font-bold text-[#141413]">“{searchQuery}” олдсонгүй</p>
@@ -1172,29 +1312,29 @@ export function SongPickerWindow({
           </div>
         ) : (
           <div className="space-y-6">
-            {genreGroups.map((group) => (
+            {visibleGenreGroups.map((group) => (
               <section
                 key={group.genre}
                 className="space-y-2.5 min-w-0"
-                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 290px' }}
+                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-sm sm:text-base font-bold text-[#141413] break-words">
                     {group.genre}
                   </h2>
                   <span className="text-[11px] font-medium text-[#6B6B68] tabular-nums shrink-0 whitespace-nowrap">
-                    {group.songs.length} дуу{group.songs.length > 1 ? ' · →' : ''}
+                    {group.songs.length} дуу
                   </span>
                 </div>
 
-                <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll">
+                <div className="space-y-2.5">
                   {group.songs.map((song) => {
                     const isActive = isSameSong(playingSong, song);
                     const assigned = isSongAssigned(song);
                     return (
                       <article
                         key={song.id}
-                        className={`snap-start shrink-0 w-[156px] sm:w-[168px] flex flex-col items-center gap-1.5 rounded-2xl border bg-white p-2.5 shadow-xs transition-colors ${
+                        className={`w-full flex items-center gap-3 rounded-2xl border bg-white p-3 shadow-xs transition-colors min-w-0 ${
                           placingSong?.id === song.id
                             ? 'border-[#912822] ring-2 ring-[#912822]/25'
                             : 'border-black/10 hover:border-black/25'
@@ -1202,32 +1342,33 @@ export function SongPickerWindow({
                       >
                         <div
                           onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
-                          className="relative w-full aspect-square p-0.5 cursor-grab active:cursor-grabbing"
+                          className="relative w-14 h-14 shrink-0 cursor-grab active:cursor-grabbing"
                         >
                           <RoundSongDisc
                             song={song}
                             artworkUrl={resolveArtwork(song)}
+                            sizeClass="w-14 h-14"
                             spinning={isActive && isPlayingNow}
                             selected={assigned}
                             active={isActive}
                           />
                         </div>
 
-                        <p className="w-full text-[12.5px] font-bold text-[#141413] leading-snug text-center line-clamp-2 break-words min-h-[2.4em]">
-                          {song.title}
-                        </p>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <p className="text-sm font-bold text-[#141413] leading-snug line-clamp-2 break-words">
+                            {song.title}
+                          </p>
+                          <p className="text-xs font-medium text-[#6B6B68] truncate">
+                            {song.artist}
+                          </p>
+                        </div>
 
-                        <p className="w-full text-[11px] font-medium text-[#6B6B68] text-center truncate">
-                          {song.artist}
-                        </p>
-
-                        {/* Play + 'Сонгох' buttons side by side (zero overlap at 390px) */}
-                        <div className="mt-1 w-full flex items-center gap-1.5">
+                        <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() => startSongPlayback(song)}
                             aria-label={`${song.title} тоглуулах`}
-                            className={`h-8 w-8 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                            className={`h-9 w-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
                               isActive && isPlayingNow
                                 ? 'bg-[#912822] text-white'
                                 : 'bg-[#141413] hover:bg-[#912822] text-white'
@@ -1243,7 +1384,7 @@ export function SongPickerWindow({
                               e.stopPropagation();
                               beginTapToPlace(song);
                             }}
-                            className="flex-1 min-w-0 h-8 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-[11px] font-bold px-2 whitespace-nowrap transition-colors cursor-pointer"
+                            className="h-9 px-3.5 rounded-full border border-[#141413]/20 bg-[#F7F5F0] hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[#141413] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
                           >
                             Сонгох
                           </button>

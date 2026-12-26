@@ -1,22 +1,28 @@
 import { useMemo } from 'react';
 import { getFrameEffectiveInnerAspect } from '../data/catalog';
-import { getFrameBackgroundStyle, isWhiteBackground } from '../data/frameBackgrounds';
+import {
+  getCustomBackingTransformStyle,
+  getFrameBackgroundStyle,
+  isWhiteBackground,
+} from '../data/frameBackgrounds';
 import type { FrameBackgroundState, FrameProduct } from '../types';
 
 interface FrameInnerBackgroundLayerProps {
   frame: FrameProduct;
   background: FrameBackgroundState;
+  cleanView?: boolean;
 }
 
 /**
  * Renders the user-selected color, gradient, pattern, or uploaded photo
  * strictly inside the frame's inner white backing area — clipped inside the
- * black wooden frame border and masked out around the big disc and all small
- * discs so every disc and the wooden border remain crisp and unaltered.
+ * black wooden frame border and masked out around the big disc (and small
+ * discs when not in cleanView mode).
  */
 export function FrameInnerBackgroundLayer({
   frame,
   background,
+  cleanView = false,
 }: FrameInnerBackgroundLayerProps) {
   const active = !isWhiteBackground(background);
 
@@ -29,8 +35,9 @@ export function FrameInnerBackgroundLayer({
     const iw = Math.max(0, w - ((left + right) / 100) * w);
     const ih = Math.max(0, h - ((top + bottom) / 100) * h);
 
-    // Cut out the big disc and every small disc so original disc borders/art never get tinted
-    const circles = [frame.bigDisc, ...frame.smallDiscs]
+    // Cut out the big disc and (unless cleanView is on) every small disc
+    const spots = cleanView ? [frame.bigDisc] : [frame.bigDisc, ...frame.smallDiscs];
+    const circles = spots
       .map((spot) => {
         const cx = (spot.cx / 100) * w;
         const cy = (spot.cy / 100) * h;
@@ -41,7 +48,7 @@ export function FrameInnerBackgroundLayer({
 
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}' preserveAspectRatio='none'><rect width='${w}' height='${h}' fill='black'/><rect x='${ix.toFixed(2)}' y='${iy.toFixed(2)}' width='${iw.toFixed(2)}' height='${ih.toFixed(2)}' fill='white'/>${circles}</svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-  }, [frame]);
+  }, [frame, cleanView]);
 
   if (!active) return null;
 
@@ -74,7 +81,8 @@ export function FrameInnerBackgroundLayer({
             src={background.customImageUrl!}
             alt=""
             draggable={false}
-            className="w-full h-full object-cover block"
+            style={getCustomBackingTransformStyle(background)}
+            className="w-full h-full object-cover block will-change-transform"
           />
         ) : (
           <div className="w-full h-full" style={getFrameBackgroundStyle(background)} />
