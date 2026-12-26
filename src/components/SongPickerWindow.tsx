@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ImagePlus, Play, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
-import { buildWaveform } from '../data/catalog';
+import {
+  buildWaveform,
+  UNIFIED_FRAME_ASPECT_RATIO,
+  UNIFIED_FRAME_OUTER_CLASS,
+} from '../data/catalog';
 import { GENRE_ORDER, MONGOLIAN_TRACKS } from '../data/mongolianTracks';
 import type { DiscAssignments, FrameBackgroundState, FrameProduct, Song } from '../types';
 import { FrameBackgroundPicker } from './FrameBackgroundPicker';
@@ -836,7 +840,7 @@ export function SongPickerWindow({
 
       {/* Minimal Cream Top Bar (icon-only back affordance) */}
       <header className="sticky top-0 z-30 w-full bg-[#F2EFE9]/95 backdrop-blur-sm border-b border-black/10">
-        <div className="max-w-[760px] mx-auto px-3.5 sm:px-6 h-13 flex items-center justify-between gap-2.5">
+        <div className="max-w-[780px] mx-auto px-4 sm:px-6 h-13 flex items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onBack}
@@ -856,7 +860,7 @@ export function SongPickerWindow({
         </div>
       </header>
 
-      <main className="w-full max-w-[760px] mx-auto px-3.5 sm:px-6 pt-4 space-y-5">
+      <main className="w-full max-w-[780px] mx-auto px-4 sm:px-6 pt-4 space-y-5">
         {notice && (
           <div
             role="status"
@@ -884,8 +888,8 @@ export function SongPickerWindow({
 
             <div
               ref={frameBoxRef}
-              style={{ aspectRatio: selectedFrame.aspectRatioCss }}
-              className={`relative z-10 w-full select-none transition-shadow duration-500 ${
+              style={{ aspectRatio: UNIFIED_FRAME_ASPECT_RATIO }}
+              className={`relative z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none transition-shadow duration-500 ${
                 isPlayingNow
                   ? 'shadow-[0_0_28px_rgba(255,180,76,0.72),0_18px_46px_rgba(0,0,0,0.28)]'
                   : 'shadow-[0_18px_42px_rgba(0,0,0,0.2)]'
@@ -895,7 +899,7 @@ export function SongPickerWindow({
                 src={selectedFrame.imageUrl}
                 alt={selectedFrame.name}
                 draggable={false}
-                className="w-full h-full object-cover block pointer-events-none"
+                className="w-full h-full object-fill block pointer-events-none"
               />
 
               {/* Inner backing behind all discs */}
@@ -1065,7 +1069,7 @@ export function SongPickerWindow({
               </span>
             </div>
 
-            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 custom-scroll">
+            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll">
               {filteredMp3s.map((song) => {
                 const isActive = isSameSong(playingSong, song);
                 const assigned = isSongAssigned(song);
@@ -1164,7 +1168,7 @@ export function SongPickerWindow({
                   </span>
                 </div>
 
-                <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 custom-scroll">
+                <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll">
                   {group.songs.map((song) => {
                     const isActive = isSameSong(playingSong, song);
                     const assigned = isSongAssigned(song);

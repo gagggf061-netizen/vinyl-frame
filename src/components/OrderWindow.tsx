@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, Check, Copy, Loader2, Music } from 'lucide-react';
-import { BLUE_VINYL_DISC_URL } from '../data/catalog';
+import { BLUE_VINYL_DISC_URL, UNIFIED_FRAME_ASPECT_RATIO } from '../data/catalog';
 import { getFrameBackgroundLabel, getFrameBackgroundStyle } from '../data/frameBackgrounds';
 import {
   calculateFramePrice,
@@ -312,13 +312,13 @@ export function OrderWindow({
         <div className="rounded-2xl border border-black/10 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
           <div className="flex items-start gap-4">
             <div
-              style={{ aspectRatio: selectedFrame.aspectRatioCss }}
+              style={{ aspectRatio: UNIFIED_FRAME_ASPECT_RATIO }}
               className="relative w-28 sm:w-32 shrink-0 overflow-hidden shadow-md bg-[#EAEAE7]"
             >
               <img
                 src={selectedFrame.imageUrl}
                 alt={selectedFrame.name}
-                className="w-full h-full object-cover block"
+                className="w-full h-full object-fill block"
               />
               <FrameInnerBackgroundLayer frame={selectedFrame} background={frameBackground} />
 

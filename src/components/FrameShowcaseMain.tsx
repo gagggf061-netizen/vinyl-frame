@@ -1,7 +1,12 @@
 import { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, Music, ShoppingBag } from 'lucide-react';
-import { BLUE_VINYL_DISC_URL, FRAME_PRODUCTS } from '../data/catalog';
+import {
+  BLUE_VINYL_DISC_URL,
+  FRAME_PRODUCTS,
+  UNIFIED_FRAME_ASPECT_RATIO,
+  UNIFIED_FRAME_OUTER_CLASS,
+} from '../data/catalog';
 import {
   calculateFramePrice,
   formatMntPrice,
@@ -142,14 +147,14 @@ export function FrameShowcaseMain({
           />
 
           <div
-            style={{ aspectRatio: selectedFrame.aspectRatioCss }}
-            className="relative z-10 w-full select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.008]"
+            style={{ aspectRatio: UNIFIED_FRAME_ASPECT_RATIO }}
+            className={`relative z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_24px_54px_rgba(0,0,0,0.22)] transition-transform duration-300 group-hover:scale-[1.008]`}
           >
             <img
               src={selectedFrame.imageUrl}
               alt={selectedFrame.name}
               draggable={false}
-              className="w-full h-full object-cover block pointer-events-none"
+              className="w-full h-full object-fill block pointer-events-none"
             />
 
             {/* Reflect inner backing chosen inside the song window */}

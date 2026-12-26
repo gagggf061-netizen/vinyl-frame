@@ -24,6 +24,14 @@ export function formatDuration(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
+/**
+ * Fixed outer frame sizing shared by every disc count (6 / 9 / 12 / 16)
+ * on the main page, song-choosing window, and order summary — matches the 16-disc frame.
+ */
+export const UNIFIED_FRAME_ASPECT_RATIO = '773 / 565';
+export const UNIFIED_FRAME_ASPECT_CLASS = 'aspect-[773/565]';
+export const UNIFIED_FRAME_OUTER_CLASS = 'w-full max-w-[732px] mx-auto';
+
 export const FRAME_PRODUCTS: FrameProduct[] = [
   {
     id: 'frame-blue-6',
@@ -31,7 +39,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     shortName: '6 дисктэй',
     discCount: 6,
     imageUrl: '/assets/aistudio/frame-blue-6discs-tight_45a59c6f.jpg',
-    aspectRatioCss: '737 / 543',
+    aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
     innerMatte: { left: 5.56, top: 7.18, right: 5.29, bottom: 7.55 },
     bigDisc: { cx: 26.12, cy: 50.0, width: 33.24 },
     smallDiscs: [
@@ -52,7 +60,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
       'Хар хүрээтэй хэвтээ жааз',
     ],
     gridCols: 2,
-    aspectClass: 'aspect-[737/543]',
+    aspectClass: UNIFIED_FRAME_ASPECT_CLASS,
   },
   {
     id: 'frame-blue-9',
@@ -60,7 +68,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     shortName: '9 дисктэй',
     discCount: 9,
     imageUrl: '/assets/aistudio/frame-9-tight.jpg',
-    aspectRatioCss: '909 / 655',
+    aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
     innerMatte: { left: 5.07, top: 7.03, right: 4.63, bottom: 5.96 },
     bigDisc: { cx: 22.47, cy: 51.83, width: 33.48 },
     smallDiscs: [
@@ -84,7 +92,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
       'Хар хүрээтэй хэвтээ жааз',
     ],
     gridCols: 3,
-    aspectClass: 'aspect-[909/655]',
+    aspectClass: UNIFIED_FRAME_ASPECT_CLASS,
   },
   {
     id: 'frame-blue-12',
@@ -92,7 +100,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     shortName: '12 дисктэй',
     discCount: 12,
     imageUrl: '/assets/aistudio/frame-12-tight.jpg',
-    aspectRatioCss: '773 / 565',
+    aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
     innerMatte: { left: 3.63, top: 5.5, right: 3.24, bottom: 4.43 },
     bigDisc: { cx: 25.49, cy: 49.91, width: 32.09 },
     smallDiscs: [
@@ -119,7 +127,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
       'Хар хүрээтэй хэвтээ жааз',
     ],
     gridCols: 3,
-    aspectClass: 'aspect-[773/565]',
+    aspectClass: UNIFIED_FRAME_ASPECT_CLASS,
   },
   {
     id: 'frame-blue-16',
@@ -127,7 +135,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
     shortName: '16 дисктэй',
     discCount: 16,
     imageUrl: '/assets/aistudio/frame-16-tight.jpg',
-    aspectRatioCss: '773 / 565',
+    aspectRatioCss: UNIFIED_FRAME_ASPECT_RATIO,
     innerMatte: { left: 3.63, top: 5.32, right: 3.24, bottom: 4.43 },
     bigDisc: { cx: 24.83, cy: 29.2, width: 24.06 },
     smallDiscs: [
@@ -158,7 +166,7 @@ export const FRAME_PRODUCTS: FrameProduct[] = [
       'Хар хүрээтэй хэвтээ жааз',
     ],
     gridCols: 5,
-    aspectClass: 'aspect-[773/565]',
+    aspectClass: UNIFIED_FRAME_ASPECT_CLASS,
   },
 ];
 
