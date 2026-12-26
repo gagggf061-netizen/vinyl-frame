@@ -1,13 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  buildTrackEmbedUrl,
   getCachedTrackArtwork,
   MONGOLIAN_TRACKS,
   useTrackArtworks,
 } from '../data/mongolianTracks';
 import type { Song } from '../types';
 import { ambientVinylPlayer } from '../utils/ambientAudio';
-import { loadSpotifyIframeApi, SpotifyEmbedController } from '../utils/spotifyIframeApi';
+import { loadYouTubeIframeApi, YouTubePlayerInstance } from '../utils/youtubeIframeApi';
 
 interface GlobalPlayerContextValue {
   queue: readonly Song[];
@@ -16,10 +15,11 @@ interface GlobalPlayerContextValue {
   currentArtworkUrl: string | undefined;
   artworkMap: Record<string, string>;
   isPlaying: boolean;
+  isBuffering: boolean;
+  playbackNotice: string | null;
   positionMs: number;
   durationMs: number;
   hasInteracted: boolean;
-  embedMode: 'controller' | 'iframe';
   selectTrackIndex: (index: number, shouldPlay?: boolean) => void;
   playSong: (song: Song) => void;
   togglePlayPause: () => void;
@@ -27,6 +27,34 @@ interface GlobalPlayerContextValue {
   nextTrack: () => void;
   seekToMs: (ms: number) => void;
   resolveArtwork: (song: Song, size?: 'small' | 'large') => string | undefined;
+}
+
+const YT_PLAYER_STATE = {
+  UNSTARTED: -1,
+  ENDED: 0,
+  PLAYING: 1,
+  PAUSED: 2,
+  BUFFERING: 3,
+  CUED: 5,
+} as const;
+
+const MAX_CONSECUTIVE_SKIPS = 5;
+
+function getYouTubeCandidates(song: Song | null | undefined): string[] {
+  if (!song || song.source === 'mp3') return [];
+  const seen = new Set<string>();
+  const list: string[] = [];
+  const raw = [song.youtubeId, ...(song.youtubeFallbackIds || [])];
+  for (const id of raw) {
+    if (typeof id === 'string') {
+      const trimmed = id.trim();
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        list.push(trimmed);
+      }
+    }
+  }
+  return list;
 }
 
 const GlobalPlayerContext = createContext<GlobalPlayerContextValue | null>(null);
@@ -38,28 +66,45 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
   const [activeIndex, setActiveIndex] = useState(0);
   const [overrideMp3Song, setOverrideMp3Song] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [playbackNotice, setPlaybackNotice] = useState<string | null>(null);
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState((queue[0]?.durationSec || 180) * 1000);
   const [hasInteracted, setHasInteracted] = useState(false);
-  const [embedMode, setEmbedMode] = useState<'controller' | 'iframe'>('controller');
-  const [fallbackKey, setFallbackKey] = useState(0);
 
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const controllerRef = useRef<SpotifyEmbedController | null>(null);
+  const playerRef = useRef<YouTubePlayerInstance | null>(null);
+  const playerReadyRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
 
-  const mountedUriRef = useRef<string | null>(null);
-  const pendingUriRef = useRef<string | null>(
-    queue[0]?.spotifyTrackId ? `spotify:track:${queue[0].spotifyTrackId}` : null
-  );
-  const wantsAutoplayRef = useRef(true);
+  const initialCandidates = getYouTubeCandidates(queue[0]);
+  const candidateListRef = useRef<string[]>(initialCandidates);
+  const candidateIdxRef = useRef(0);
+  const loadedVideoIdRef = useRef<string | null>(initialCandidates[0] || null);
+  const pendingVideoIdRef = useRef<string | null>(initialCandidates[0] || null);
+  const wantsPlayRef = useRef(false);
+  const consecutiveSkipsRef = useRef(0);
+
   const isPlayingRef = useRef(false);
   const activeIndexRef = useRef(0);
   const overrideMp3Ref = useRef<Song | null>(null);
-  const embedModeRef = useRef<'controller' | 'iframe'>('controller');
   const hasInteractedRef = useRef(false);
+  const currentCatalogSongRef = useRef<Song>(queue[0]);
+  const selectTrackIndexRef = useRef<(index: number, shouldPlay?: boolean) => void>(() => {});
 
   const currentSong = overrideMp3Song || queue[activeIndex] || queue[0];
+
+  const showNotice = useCallback((msg: string) => {
+    setPlaybackNotice(msg);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setPlaybackNotice(null);
+      noticeTimerRef.current = null;
+    }, 3600);
+  }, []);
 
   const resolveArtwork = useCallback(
     (song: Song, size: 'small' | 'large' = 'small'): string | undefined => {
@@ -83,15 +128,14 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
+    if (queue[activeIndex]) {
+      currentCatalogSongRef.current = queue[activeIndex];
+    }
+  }, [activeIndex, queue]);
 
   useEffect(() => {
     overrideMp3Ref.current = overrideMp3Song;
   }, [overrideMp3Song]);
-
-  useEffect(() => {
-    embedModeRef.current = embedMode;
-  }, [embedMode]);
 
   useEffect(() => {
     hasInteractedRef.current = hasInteracted;
@@ -107,32 +151,45 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
-  const destroyController = useCallback(() => {
+  const pauseYouTube = useCallback(() => {
+    const player = playerRef.current;
+    if (!player || !playerReadyRef.current) return;
     try {
-      controllerRef.current?.destroy?.();
+      player.pauseVideo();
     } catch {
       // Ignore
     }
-    controllerRef.current = null;
-    mountedUriRef.current = null;
-    if (hostRef.current) {
-      hostRef.current.innerHTML = '';
-    }
   }, []);
 
-  const invokeController = useCallback((uri: string | null, shouldPlay: boolean) => {
-    const controller = controllerRef.current;
-    const hostEl = hostRef.current;
-    if (!controller || !hostEl || !hostEl.querySelector('iframe')) return false;
+  const invokeYouTube = useCallback((videoId: string | null, shouldPlay: boolean, restart = false) => {
+    pendingVideoIdRef.current = videoId;
+    wantsPlayRef.current = shouldPlay;
+
+    const player = playerRef.current;
+    if (!player || !playerReadyRef.current || !videoId) return false;
+
     try {
-      if (uri && mountedUriRef.current !== uri) {
-        mountedUriRef.current = uri;
-        controller.loadUri(uri);
-      }
       if (shouldPlay) {
-        controller.play();
+        try {
+          if (player.isMuted?.()) {
+            player.unMute?.();
+          }
+        } catch {
+          // Ignore mute helper errors
+        }
+      }
+
+      if (loadedVideoIdRef.current !== videoId || restart) {
+        loadedVideoIdRef.current = videoId;
+        if (shouldPlay) {
+          player.loadVideoById(videoId, 0);
+        } else {
+          player.cueVideoById(videoId, 0);
+        }
+      } else if (shouldPlay) {
+        player.playVideo();
       } else {
-        controller.pause();
+        player.pauseVideo();
       }
       return true;
     } catch {
@@ -140,153 +197,208 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
-  // Mount single persistent official Spotify iFrame API controller once for the entire app
-  useEffect(() => {
-    ambientVinylPlayer.pause();
-    if (embedMode !== 'controller') return;
-    const hostEl = hostRef.current;
-    if (!hostEl) return;
+  const tryNextCandidateOrSkip = useCallback(() => {
+    if (overrideMp3Ref.current) return;
 
-    const initialUri = pendingUriRef.current;
-    if (!initialUri) {
-      setEmbedMode('iframe');
+    const candidates = candidateListRef.current;
+    const nextCandidateIdx = candidateIdxRef.current + 1;
+    if (nextCandidateIdx < candidates.length) {
+      candidateIdxRef.current = nextCandidateIdx;
+      const fallbackId = candidates[nextCandidateIdx];
+      setIsBuffering(wantsPlayRef.current);
+      invokeYouTube(fallbackId, wantsPlayRef.current, true);
       return;
     }
 
+    // All YouTube candidates for this track failed
+    const failedTitle = currentCatalogSongRef.current?.title || 'Энэ дуу';
+    setIsPlaying(false);
+    setIsBuffering(false);
+
+    if (wantsPlayRef.current && consecutiveSkipsRef.current < MAX_CONSECUTIVE_SKIPS) {
+      consecutiveSkipsRef.current += 1;
+      showNotice(`«${failedTitle}» тоглох боломжгүй — дараагийн дуу руу шилжлээ`);
+      window.setTimeout(() => {
+        if (!overrideMp3Ref.current && wantsPlayRef.current) {
+          selectTrackIndexRef.current(activeIndexRef.current + 1, true);
+        }
+      }, 150);
+    } else {
+      wantsPlayRef.current = false;
+      showNotice(`«${failedTitle}» одоогоор тоглох боломжгүй байна.`);
+    }
+  }, [invokeYouTube, showNotice]);
+
+  // Mount single persistent YouTube IFrame API player once for the entire app
+  useEffect(() => {
+    ambientVinylPlayer.pause();
+    const hostEl = hostRef.current;
+    if (!hostEl) return;
+
     let cancelled = false;
-    let settled = false;
+    const initialVideoId = pendingVideoIdRef.current || undefined;
 
-    const switchToFallback = () => {
-      if (cancelled || settled) return;
-      destroyController();
-      setEmbedMode('iframe');
-    };
-
-    const fallbackTimer = window.setTimeout(switchToFallback, 5000);
-
-    loadSpotifyIframeApi(5000)
+    loadYouTubeIframeApi(10000)
       .then((api) => {
-        if (cancelled) return;
-        const liveHost = hostRef.current;
-        if (!liveHost) return;
+        if (cancelled || !hostRef.current) return;
 
-        destroyController();
+        hostRef.current.innerHTML = '';
         const inner = document.createElement('div');
-        inner.className = 'w-[300px] h-[80px]';
-        liveHost.appendChild(inner);
+        inner.className = 'w-[200px] h-[113px]';
+        hostRef.current.appendChild(inner);
 
-        const targetUri = pendingUriRef.current || initialUri;
-        try {
-          api.createController(
-            inner,
-            {
-              uri: targetUri,
-              width: 300,
-              height: 80,
-            },
-            (controller) => {
-              window.clearTimeout(fallbackTimer);
+        const player = new api.Player(inner, {
+          width: 200,
+          height: 113,
+          videoId: initialVideoId,
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            rel: 0,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: (event) => {
               if (cancelled) {
                 try {
-                  controller.destroy?.();
+                  event.target.destroy?.();
                 } catch {
                   // Ignore
                 }
-                inner.remove();
                 return;
               }
-              settled = true;
-              controllerRef.current = controller;
-              mountedUriRef.current = targetUri;
+              playerRef.current = event.target;
+              playerReadyRef.current = true;
 
-              const iframe = liveHost.querySelector('iframe');
+              const iframe = hostRef.current?.querySelector('iframe');
               if (iframe) {
                 iframe.setAttribute(
                   'allow',
-                  'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
+                  'autoplay; encrypted-media; picture-in-picture'
                 );
-                iframe.setAttribute('title', 'Spotify player');
+                iframe.setAttribute('title', 'YouTube audio player');
               }
 
-              // Honest playback state driven strictly by real Spotify playback_update events
-              controller.addListener(
-                'playback_update',
-                (event: {
-                  data?: { isPaused?: boolean; position?: number; duration?: number };
-                }) => {
-                  if (cancelled || overrideMp3Ref.current) return;
-                  const data = event?.data;
-                  if (!data) return;
-                  if (typeof data.isPaused === 'boolean') {
-                    setIsPlaying(!data.isPaused);
+              // If user already tapped play or selected a track before API finished loading, start immediately
+              const desiredId = pendingVideoIdRef.current;
+              if (desiredId && !overrideMp3Ref.current) {
+                if (wantsPlayRef.current) {
+                  try {
+                    if (event.target.isMuted?.()) event.target.unMute?.();
+                  } catch {
+                    // Ignore
                   }
-                  if (typeof data.position === 'number' && Number.isFinite(data.position)) {
-                    setPositionMs(Math.max(0, data.position));
-                  }
-                  if (
-                    typeof data.duration === 'number' &&
-                    Number.isFinite(data.duration) &&
-                    data.duration > 0
-                  ) {
-                    setDurationMs(data.duration);
-                  }
-                }
-              );
-
-              controller.addListener('ready', () => {
-                if (cancelled || overrideMp3Ref.current || !wantsAutoplayRef.current) return;
-                try {
-                  const desired = pendingUriRef.current;
-                  if (desired && desired !== mountedUriRef.current) {
-                    mountedUriRef.current = desired;
-                    controller.loadUri(desired);
-                  }
-                  controller.play();
-                } catch {
-                  // Browser may still block until user gesture
-                }
-              });
-
-              // Attempt immediate autoplay on entry (honest state stays false if browser blocks it)
-              if (wantsAutoplayRef.current && !overrideMp3Ref.current) {
-                try {
-                  const desired = pendingUriRef.current;
-                  if (desired && desired !== targetUri) {
-                    mountedUriRef.current = desired;
-                    controller.loadUri(desired);
-                  }
-                  controller.play();
-                } catch {
-                  // Browser may still block until user gesture
+                  loadedVideoIdRef.current = desiredId;
+                  event.target.loadVideoById(desiredId, 0);
+                } else if (desiredId !== initialVideoId) {
+                  loadedVideoIdRef.current = desiredId;
+                  event.target.cueVideoById(desiredId, 0);
                 }
               }
-            }
-          );
-        } catch {
-          window.clearTimeout(fallbackTimer);
-          switchToFallback();
-        }
+            },
+            onStateChange: (event) => {
+              if (cancelled || overrideMp3Ref.current) return;
+              const state = event.data;
+
+              if (state === YT_PLAYER_STATE.PLAYING) {
+                setIsPlaying(true);
+                setIsBuffering(false);
+                consecutiveSkipsRef.current = 0;
+                try {
+                  if (hasInteractedRef.current && event.target.isMuted?.()) {
+                    event.target.unMute?.();
+                  }
+                  const dur = event.target.getDuration();
+                  if (Number.isFinite(dur) && dur > 0) {
+                    setDurationMs(dur * 1000);
+                  }
+                } catch {
+                  // Ignore
+                }
+              } else if (state === YT_PLAYER_STATE.PAUSED) {
+                setIsPlaying(false);
+                setIsBuffering(false);
+              } else if (state === YT_PLAYER_STATE.BUFFERING) {
+                setIsBuffering(true);
+              } else if (state === YT_PLAYER_STATE.ENDED) {
+                setIsPlaying(false);
+                setIsBuffering(false);
+                setPositionMs(0);
+                consecutiveSkipsRef.current = 0;
+                // Auto-advance seamlessly to the next track in the catalog
+                selectTrackIndexRef.current(activeIndexRef.current + 1, true);
+              } else if (state === YT_PLAYER_STATE.CUED) {
+                setIsBuffering(false);
+              }
+            },
+            onError: () => {
+              if (cancelled || overrideMp3Ref.current) return;
+              tryNextCandidateOrSkip();
+            },
+          },
+        });
+
+        playerRef.current = player;
       })
       .catch(() => {
-        window.clearTimeout(fallbackTimer);
-        switchToFallback();
+        if (!cancelled) {
+          showNotice('YouTube тоглуулагч ачаалж чадсангүй.');
+        }
       });
 
     return () => {
       cancelled = true;
-      window.clearTimeout(fallbackTimer);
+      playerReadyRef.current = false;
+      try {
+        playerRef.current?.destroy?.();
+      } catch {
+        // Ignore
+      }
+      playerRef.current = null;
+      if (hostEl) {
+        hostEl.innerHTML = '';
+      }
     };
-  }, [embedMode, destroyController]);
+  }, [showNotice, tryNextCandidateOrSkip]);
 
   useEffect(() => {
     return () => {
       stopMp3();
-      destroyController();
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
     };
-  }, [destroyController, stopMp3]);
+  }, [stopMp3]);
 
-  // One-time global first-interaction listeners (pointerdown / touchstart / click / keydown)
-  // If browser blocked autoplay on entry, the first user interaction anywhere starts the hero song.
+  // Poll real currentTime & duration from YouTube IFrame API while playing
+  useEffect(() => {
+    if (!isPlaying || overrideMp3Song) return;
+
+    const timer = window.setInterval(() => {
+      const player = playerRef.current;
+      if (!player || !playerReadyRef.current) return;
+      try {
+        const cur = player.getCurrentTime();
+        const dur = player.getDuration();
+        if (Number.isFinite(cur) && cur >= 0) {
+          setPositionMs(cur * 1000);
+        }
+        if (Number.isFinite(dur) && dur > 0) {
+          setDurationMs(dur * 1000);
+        }
+      } catch {
+        // Ignore transient player polling errors
+      }
+    }, 250);
+
+    return () => window.clearInterval(timer);
+  }, [isPlaying, overrideMp3Song]);
+
+  // One-time global first-interaction listener: starts the hero song unmuted on the first user gesture anywhere
   useEffect(() => {
     let detached = false;
     const events: Array<keyof WindowEventMap> = [
@@ -304,7 +416,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
 
     const onFirstInteraction = (e: Event) => {
       const target = e.target;
-      // Avoid fighting explicit play/pause/track controls on the very first click
+      // Avoid fighting explicit player/carousel controls on the first click
       if (
         target instanceof Element &&
         target.closest('[data-player-control], [data-carousel-card], iframe')
@@ -315,15 +427,13 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
       }
 
       setHasInteracted(true);
-      wantsAutoplayRef.current = true;
       detach();
 
       if (isPlayingRef.current || overrideMp3Ref.current) return;
-
-      if (embedModeRef.current === 'controller') {
-        invokeController(pendingUriRef.current, true);
-      } else {
-        setFallbackKey((k) => k + 1);
+      const vid = pendingVideoIdRef.current;
+      if (vid) {
+        setIsBuffering(true);
+        invokeYouTube(vid, true, false);
       }
     };
 
@@ -332,7 +442,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     );
 
     return detach;
-  }, [invokeController]);
+  }, [invokeYouTube]);
 
   // Sync single shared native <audio> element when playing an uploaded MP3
   useEffect(() => {
@@ -349,51 +459,62 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     audio.currentTime = 0;
     setPositionMs(0);
     setDurationMs((overrideMp3Song.durationSec || 180) * 1000);
-    void audio.play().catch(() => {
-      setIsPlaying(false);
-    });
+    setIsBuffering(true);
+    void audio
+      .play()
+      .then(() => setIsBuffering(false))
+      .catch(() => {
+        setIsPlaying(false);
+        setIsBuffering(false);
+      });
   }, [overrideMp3Song]);
 
   const selectTrackIndex = useCallback(
     (index: number, shouldPlay?: boolean) => {
       const wrapped = ((index % queue.length) + queue.length) % queue.length;
       const track = queue[wrapped];
-      const uri = track?.spotifyTrackId ? `spotify:track:${track.spotifyTrackId}` : null;
+      const candidates = getYouTubeCandidates(track);
+      const primaryId = candidates[0] || null;
       const targetPlay =
-        typeof shouldPlay === 'boolean' ? shouldPlay : isPlayingRef.current || !hasInteractedRef.current;
+        typeof shouldPlay === 'boolean' ? shouldPlay : isPlayingRef.current;
 
       stopMp3();
       setOverrideMp3Song(null);
       setHasInteracted(true);
       setActiveIndex(wrapped);
+      currentCatalogSongRef.current = track;
       setPositionMs(0);
       setDurationMs((track?.durationSec || 180) * 1000);
-      // Honest state: clear playing indicator until Spotify confirms playback_update for the new track
       setIsPlaying(false);
-      wantsAutoplayRef.current = targetPlay;
-      pendingUriRef.current = uri;
+      setIsBuffering(targetPlay && Boolean(primaryId));
+      candidateListRef.current = candidates;
+      candidateIdxRef.current = 0;
 
-      if (embedModeRef.current === 'controller') {
-        invokeController(uri, targetPlay);
-      } else if (targetPlay) {
-        setFallbackKey((k) => k + 1);
+      if (!primaryId) {
+        wantsPlayRef.current = false;
+        showNotice(`«${track.title}» дууны YouTube холбоос олдсонгүй.`);
+        return;
       }
+
+      invokeYouTube(primaryId, targetPlay, true);
     },
-    [queue, invokeController, stopMp3]
+    [queue, invokeYouTube, showNotice, stopMp3]
   );
+
+  useEffect(() => {
+    selectTrackIndexRef.current = selectTrackIndex;
+  }, [selectTrackIndex]);
 
   const playSong = useCallback(
     (song: Song) => {
       ambientVinylPlayer.pause();
       setHasInteracted(true);
+      consecutiveSkipsRef.current = 0;
 
       if (song.source === 'mp3') {
-        wantsAutoplayRef.current = false;
-        try {
-          controllerRef.current?.pause();
-        } catch {
-          // Ignore
-        }
+        wantsPlayRef.current = false;
+        setIsBuffering(false);
+        pauseYouTube();
         setOverrideMp3Song(song);
         setPositionMs(0);
         setDurationMs((song.durationSec || 180) * 1000);
@@ -411,26 +532,34 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
         return;
       }
 
-      // Direct Spotify track fallback if ever not in queue
-      const uri = song.spotifyTrackId ? `spotify:track:${song.spotifyTrackId}` : null;
+      // Direct YouTube playback if song isn't in main queue
+      const candidates = getYouTubeCandidates(song);
+      const primaryId = candidates[0] || null;
       stopMp3();
       setOverrideMp3Song(null);
-      wantsAutoplayRef.current = true;
-      pendingUriRef.current = uri;
+      currentCatalogSongRef.current = song;
+      candidateListRef.current = candidates;
+      candidateIdxRef.current = 0;
       setPositionMs(0);
       setDurationMs((song.durationSec || 180) * 1000);
       setIsPlaying(false);
-      if (embedModeRef.current === 'controller') {
-        invokeController(uri, true);
-      } else {
-        setFallbackKey((k) => k + 1);
+
+      if (!primaryId) {
+        wantsPlayRef.current = false;
+        setIsBuffering(false);
+        showNotice(`«${song.title}» дууны YouTube холбоос олдсонгүй.`);
+        return;
       }
+
+      setIsBuffering(true);
+      invokeYouTube(primaryId, true, true);
     },
-    [queue, selectTrackIndex, invokeController, stopMp3]
+    [queue, selectTrackIndex, invokeYouTube, pauseYouTube, showNotice, stopMp3]
   );
 
   const togglePlayPause = useCallback(() => {
     setHasInteracted(true);
+    consecutiveSkipsRef.current = 0;
 
     if (overrideMp3Ref.current) {
       const audio = audioRef.current;
@@ -444,26 +573,36 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     }
 
     const nextPlay = !isPlayingRef.current;
-    wantsAutoplayRef.current = nextPlay;
+    wantsPlayRef.current = nextPlay;
 
-    if (embedModeRef.current === 'controller') {
-      const ok = invokeController(pendingUriRef.current, nextPlay);
-      if (!ok) {
-        setEmbedMode('iframe');
-        if (nextPlay) setFallbackKey((k) => k + 1);
-      }
-    } else if (nextPlay) {
-      setFallbackKey((k) => k + 1);
+    const vid = pendingVideoIdRef.current || candidateListRef.current[0] || null;
+    if (!vid) {
+      showNotice('Энэ дууны YouTube холбоос олдсонгүй.');
+      return;
     }
-  }, [invokeController]);
+
+    if (nextPlay) {
+      setIsBuffering(true);
+      const ok = invokeYouTube(vid, true, false);
+      if (!ok && !playerReadyRef.current) {
+        // Player is still initializing; onReady will pick up wantsPlayRef + pendingVideoIdRef
+        return;
+      }
+    } else {
+      setIsBuffering(false);
+      pauseYouTube();
+    }
+  }, [invokeYouTube, pauseYouTube, showNotice]);
 
   const prevTrack = useCallback(() => {
-    const keepPlaying = isPlayingRef.current;
+    consecutiveSkipsRef.current = 0;
+    const keepPlaying = isPlayingRef.current || wantsPlayRef.current;
     selectTrackIndex(activeIndexRef.current - 1, keepPlaying);
   }, [selectTrackIndex]);
 
   const nextTrack = useCallback(() => {
-    const keepPlaying = isPlayingRef.current;
+    consecutiveSkipsRef.current = 0;
+    const keepPlaying = isPlayingRef.current || wantsPlayRef.current;
     selectTrackIndex(activeIndexRef.current + 1, keepPlaying);
   }, [selectTrackIndex]);
 
@@ -479,14 +618,12 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
       return;
     }
 
-    const controller = controllerRef.current as
-      | (SpotifyEmbedController & { seek?: (seconds: number) => void })
-      | null;
-    if (controller && typeof controller.seek === 'function') {
+    const player = playerRef.current;
+    if (player && playerReadyRef.current) {
       try {
-        controller.seek(clampedMs / 1000);
+        player.seekTo(clampedMs / 1000, true);
       } catch {
-        // Ignore if controller does not support seek in current state
+        // Ignore if player isn't ready to seek yet
       }
     }
   }, []);
@@ -499,10 +636,11 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
       currentArtworkUrl,
       artworkMap,
       isPlaying,
+      isBuffering,
+      playbackNotice,
       positionMs,
       durationMs,
       hasInteracted,
-      embedMode,
       selectTrackIndex,
       playSong,
       togglePlayPause,
@@ -518,10 +656,11 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
       currentArtworkUrl,
       artworkMap,
       isPlaying,
+      isBuffering,
+      playbackNotice,
       positionMs,
       durationMs,
       hasInteracted,
-      embedMode,
       selectTrackIndex,
       playSong,
       togglePlayPause,
@@ -532,19 +671,39 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     ]
   );
 
-  const fallbackTrackId = currentSong.spotifyTrackId || queue[0]?.spotifyTrackId || '';
-
   return (
     <GlobalPlayerContext.Provider value={value}>
       {children}
+
+      {/* Brief non-blocking notice if a YouTube video fails after all fallbacks */}
+      {playbackNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-[94px] left-1/2 -translate-x-1/2 z-50 max-w-[min(calc(100%-2rem),420px)] rounded-full bg-[#141413]/92 text-[#F2EFE9] px-4 py-2 text-xs font-medium shadow-lg backdrop-blur-md pointer-events-none text-center"
+        >
+          {playbackNotice}
+        </div>
+      )}
 
       {/* Single shared native audio element for uploaded MP3 tracks */}
       <audio
         ref={audioRef}
         preload="metadata"
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
+        onPlay={() => {
+          setIsPlaying(true);
+          setIsBuffering(false);
+        }}
+        onPause={() => {
+          setIsPlaying(false);
+          setIsBuffering(false);
+        }}
+        onEnded={() => {
+          setIsPlaying(false);
+          setIsBuffering(false);
+        }}
+        onWaiting={() => setIsBuffering(true)}
+        onPlaying={() => setIsBuffering(false)}
         onTimeUpdate={(e) => setPositionMs(e.currentTarget.currentTime * 1000)}
         onLoadedMetadata={(e) => {
           if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
@@ -554,26 +713,12 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
         className="hidden"
       />
 
-      {/* Single persistent unobtrusive official Spotify controller iframe (non-zero box so Spotify playback/events stay active) */}
+      {/* Single persistent YouTube IFrame API player rendered at a playable non-0x0 size */}
       <div
         aria-hidden="true"
-        className="fixed bottom-0 right-0 w-[300px] h-[80px] opacity-[0.004] pointer-events-none -z-10 overflow-hidden"
+        className="fixed bottom-0 right-0 w-[200px] h-[113px] opacity-[0.004] pointer-events-none -z-10 overflow-hidden"
       >
-        {embedMode === 'controller' ? (
-          <div ref={hostRef} className="w-[300px] h-[80px]" />
-        ) : (
-          fallbackTrackId && (
-            <iframe
-              key={`${fallbackTrackId}-${fallbackKey}`}
-              title="Spotify background player"
-              src={`${buildTrackEmbedUrl(fallbackTrackId)}${wantsAutoplayRef.current ? '&autoplay=1' : ''}`}
-              width="300"
-              height="80"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              className="block w-[300px] h-[80px] border-0"
-            />
-          )
-        )}
+        <div ref={hostRef} className="w-[200px] h-[113px]" />
       </div>
     </GlobalPlayerContext.Provider>
   );

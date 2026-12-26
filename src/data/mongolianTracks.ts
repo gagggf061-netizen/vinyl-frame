@@ -1,7 +1,22 @@
 import { useEffect, useState } from 'react';
 import { buildWaveform } from './catalog';
 import top100Data from './mongolianTop100.generated.json';
+import youtubeData from './youtubeTracks.generated.json';
 import type { Song } from '../types';
+
+interface YouTubeTrackMeta {
+  youtubeId: string;
+  youtubeTitle: string;
+  youtubeChannel: string;
+  youtubeDurationSec: number;
+  matchQuality: 'official' | 'topic' | 'other';
+  fallbackIds?: string[];
+}
+
+const youtubeBySpotifyId = youtubeData.tracksBySpotifyId as Record<
+  string,
+  YouTubeTrackMeta | undefined
+>;
 
 const OEMBED_CACHE_KEY = 'vinyl_frame_oembed_art_v1';
 const OEMBED_ENDPOINT = 'https://open.spotify.com/oembed';
@@ -23,23 +38,34 @@ export const SPOTIFY_PLAYLIST_URL = top100Data.playlistUrl;
 export const SPOTIFY_PLAYLIST_NAME = top100Data.playlistName;
 
 /**
- * All verified tracks fetched from Spotify playlist "Top 100 tracks of Mongolia - 2025"
- * via scripts/fetch-mongolian-top100.mjs. Static catalog with pre-verified 300px & 640px
- * cover artwork URLs (no runtime Spotify API key required).
+ * All verified tracks from Spotify playlist "Top 100 tracks of Mongolia - 2025"
+ * merged with verified full-song YouTube IDs & fallback candidates for uninterrupted
+ * full-length playback (Spotify IDs/links are preserved for orders and artwork).
  */
 export const MONGOLIAN_TRACKS: Song[] = top100Data.tracks.map((track, idx) => {
   const palette = BLUE_PALETTES[idx % BLUE_PALETTES.length];
   const seed = idx + 11;
+  const yt = youtubeBySpotifyId[track.trackId];
   return {
     id: `mn-track-${track.trackId}`,
     title: track.title,
     artist: track.artist,
-    durationSec: track.durationSec,
+    durationSec: yt?.youtubeDurationSec || track.durationSec,
     year: '2025',
     genre: track.genre,
     source: 'spotify',
     spotifyTrackId: track.trackId,
     spotifyUrl: `https://open.spotify.com/track/${track.trackId}`,
+    ...(yt?.youtubeId
+      ? {
+          youtubeId: yt.youtubeId,
+          youtubeUrl: `https://www.youtube.com/watch?v=${yt.youtubeId}`,
+          youtubeFallbackIds: yt.fallbackIds || [],
+          youtubeTitle: yt.youtubeTitle,
+          youtubeChannel: yt.youtubeChannel,
+          youtubeMatchQuality: yt.matchQuality,
+        }
+      : {}),
     artworkUrl: track.artworkUrl,
     artworkUrlLarge: track.artworkUrlLarge || track.artworkUrl,
     sleeveBg: palette.bg,

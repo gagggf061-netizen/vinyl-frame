@@ -13,6 +13,12 @@ export interface Song {
   spotifyUri?: string;
   spotifyUrl?: string; // https://open.spotify.com/track/...
   spotifyTrackId?: string;
+  youtubeId?: string;
+  youtubeUrl?: string; // https://www.youtube.com/watch?v=...
+  youtubeFallbackIds?: string[];
+  youtubeTitle?: string;
+  youtubeChannel?: string;
+  youtubeMatchQuality?: 'official' | 'topic' | 'other';
   fileName?: string; // Original MP3 file name for order details
   fileType?: string; // Original MP3 MIME type for order metadata
   fileSize?: number; // Original MP3 file size in bytes

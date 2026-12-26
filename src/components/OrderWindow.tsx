@@ -42,6 +42,8 @@ interface OrderSlotRecord {
   sourceType: 'spotify' | 'mp3' | 'demo' | 'empty';
   spotifyTrackId: string;
   spotifyUrl: string;
+  youtubeId: string;
+  youtubeUrl: string;
   artworkUrl: string;
   mp3FileName: string;
   mp3FileType: string;
@@ -110,6 +112,8 @@ function buildSlotRecord(song: Song | null | undefined, index: number): OrderSlo
       sourceType: 'empty',
       spotifyTrackId: '',
       spotifyUrl: '',
+      youtubeId: '',
+      youtubeUrl: '',
       artworkUrl: '',
       mp3FileName: '',
       mp3FileType: '',
@@ -124,6 +128,12 @@ function buildSlotRecord(song: Song | null | undefined, index: number): OrderSlo
       ? sanitizeExportUrl(song.spotifyUrl) ||
         (spotifyTrackId ? `https://open.spotify.com/track/${spotifyTrackId}` : '')
       : '';
+  const youtubeId = song.source === 'spotify' ? song.youtubeId || '' : '';
+  const youtubeUrl =
+    song.source === 'spotify'
+      ? sanitizeExportUrl(song.youtubeUrl) ||
+        (youtubeId ? `https://www.youtube.com/watch?v=${youtubeId}` : '')
+      : '';
   const artworkUrl = sanitizeExportUrl(song.artworkUrlLarge || song.artworkUrl);
 
   return {
@@ -134,6 +144,8 @@ function buildSlotRecord(song: Song | null | undefined, index: number): OrderSlo
     sourceType: song.source,
     spotifyTrackId,
     spotifyUrl,
+    youtubeId,
+    youtubeUrl,
     artworkUrl,
     mp3FileName: song.source === 'mp3' ? song.fileName || song.title : '',
     mp3FileType: song.source === 'mp3' ? song.fileType || '' : '',
@@ -162,6 +174,7 @@ function formatSongDetailForOrder(record: OrderSlotRecord): string {
   const parts = [`${record.slotIndex}. ${record.title} — ${record.artist} [${record.sourceType}]`];
   if (record.spotifyTrackId) parts.push(`id=${record.spotifyTrackId}`);
   if (record.spotifyUrl) parts.push(`link=${record.spotifyUrl}`);
+  if (record.youtubeUrl) parts.push(`yt=${record.youtubeUrl}`);
   if (record.artworkUrl) parts.push(`art=${record.artworkUrl}`);
   if (record.mp3FileName) {
     const sizeText = formatBytes(record.mp3FileSize);
@@ -377,6 +390,8 @@ export function OrderWindow({
       'sourceType',
       'spotifyTrackId',
       'spotifyUrl',
+      'youtubeId',
+      'youtubeUrl',
       'artworkUrl',
       'mp3FileName',
       'mp3FileType',
@@ -404,6 +419,8 @@ export function OrderWindow({
         rec.sourceType,
         rec.spotifyTrackId,
         rec.spotifyUrl,
+        rec.youtubeId,
+        rec.youtubeUrl,
         rec.artworkUrl,
         rec.mp3FileName,
         rec.mp3FileType,
@@ -721,7 +738,9 @@ export function OrderWindow({
                         <span className="text-[#525250]"> — {rec.artist}</span>
                       </p>
                       <p className="text-[11px] text-[#6B6B68] break-all">{sourceText}</p>
-                      {(isSafeExternalUrl(rec.spotifyUrl) || isSafeExternalUrl(rec.artworkUrl)) && (
+                      {(isSafeExternalUrl(rec.spotifyUrl) ||
+                        isSafeExternalUrl(rec.youtubeUrl) ||
+                        isSafeExternalUrl(rec.artworkUrl)) && (
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] font-semibold">
                           {isSafeExternalUrl(rec.spotifyUrl) && (
                             <a
@@ -732,6 +751,17 @@ export function OrderWindow({
                             >
                               <ExternalLink className="h-3 w-3" />
                               <span>Spotify</span>
+                            </a>
+                          )}
+                          {isSafeExternalUrl(rec.youtubeUrl) && (
+                            <a
+                              href={rec.youtubeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[#C4302B] hover:underline"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                              <span>YouTube</span>
                             </a>
                           )}
                           {isSafeExternalUrl(rec.artworkUrl) && (

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
+import { formatDuration } from '../data/catalog';
 
 function getInitial(title: string): string {
   const trimmed = title.trim();
@@ -14,6 +15,7 @@ export function BottomMiniPlayer() {
     currentSong,
     currentArtworkUrl,
     isPlaying,
+    isBuffering,
     positionMs,
     durationMs,
     togglePlayPause,
@@ -83,11 +85,16 @@ export function BottomMiniPlayer() {
           />
         </div>
 
-        {/* Title, Artist & Thin Progress Bar */}
+        {/* Title, Artist, Thin Progress Bar & m:ss Elapsed/Total */}
         <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
-          <p className="text-[12.5px] font-bold text-[#141413] leading-tight truncate">
-            {currentSong.title}
-          </p>
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <p className="text-[12.5px] font-bold text-[#141413] leading-tight truncate">
+              {currentSong.title}
+            </p>
+            <span className="text-[9.5px] font-semibold text-[#6B6B68] tabular-nums shrink-0 leading-tight">
+              {formatDuration(positionMs / 1000)}/{formatDuration(durationMs / 1000)}
+            </span>
+          </div>
           <p className="text-[11px] font-medium text-[#6B6B68] leading-tight truncate">
             {currentSong.artist}
           </p>
@@ -129,7 +136,9 @@ export function BottomMiniPlayer() {
             aria-label={isPlaying ? 'Түр зогсоох' : 'Тоглуулах'}
             className="h-9 w-9 rounded-full bg-[#141413] hover:bg-[#912822] text-white flex items-center justify-center active:scale-90 transition-all cursor-pointer shadow-xs"
           >
-            {isPlaying ? (
+            {isBuffering && !isPlaying ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : isPlaying ? (
               <Pause className="h-4 w-4 fill-current" />
             ) : (
               <Play className="h-4 w-4 fill-current ml-0.5" />

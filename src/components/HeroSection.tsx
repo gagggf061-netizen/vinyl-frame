@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
+import { Loader2, Menu, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { formatDuration } from '../data/catalog';
 import { HERO_FEATURED_COUNT } from '../data/mongolianTracks';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
@@ -75,6 +75,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
     currentSong,
     currentArtworkUrl,
     isPlaying,
+    isBuffering,
     positionMs,
     durationMs,
     hasInteracted,
@@ -463,7 +464,11 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
             <div className="flex items-center justify-between text-[11px] font-semibold text-white/75 tabular-nums">
               <span>{formatDuration(positionMs / 1000)}</span>
               <span className="text-[10.5px] font-medium text-white/70">
-                {isPlaying ? 'Тоглож байна' : 'Дарж дууг эхлүүлнэ үү'}
+                {isBuffering && !isPlaying
+                  ? 'Ачаалж байна...'
+                  : isPlaying
+                    ? 'Тоглож байна'
+                    : 'Дарж дууг эхлүүлнэ үү'}
               </span>
               <span>{formatDuration(durationMs / 1000)}</span>
             </div>
@@ -488,7 +493,9 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
               aria-label={isPlaying ? 'Түр зогсоох' : 'Тоглуулах'}
               className="h-16 w-16 rounded-full bg-white text-[#141413] hover:bg-[#F2EFE9] shadow-[0_14px_34px_rgba(0,0,0,0.38)] flex items-center justify-center transition-all active:scale-92 cursor-pointer"
             >
-              {isPlaying ? (
+              {isBuffering && !isPlaying ? (
+                <Loader2 className="h-7 w-7 animate-spin" />
+              ) : isPlaying ? (
                 <Pause className="h-7 w-7 fill-current" />
               ) : (
                 <Play className="h-7 w-7 fill-current ml-0.5" />
