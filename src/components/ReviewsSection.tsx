@@ -1,12 +1,65 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
-import { CUSTOMER_REVIEWS, CustomerReview } from '../data/reviews';
+import { CUSTOMER_REVIEWS, CustomerReview, ReviewPhotoCrop } from '../data/reviews';
+
+const CARD_ASPECT = 4 / 3;
 
 function getReviewerInitial(name: string): string {
   const trimmed = name.trim();
   if (!trimmed) return '★';
   const match = trimmed.match(/[\p{L}\p{N}]/u);
   return (match ? match[0] : trimmed[0]).toUpperCase();
+}
+
+/**
+ * Computes CSS positioning so the clean product-only sub-rectangle inside a
+ * real review screenshot fills the 4:3 image slot edge-to-edge (exact
+ * object-cover semantics) with zero black letterbox bars, UI dots, or text.
+ */
+function getCroppedPhotoStyle(crop: ReviewPhotoCrop): React.CSSProperties {
+  const safeSpanW = Math.max(10, crop.right - crop.left);
+  const safeSpanH = Math.max(10, crop.bottom - crop.top);
+  const cropPixelW = (safeSpanW / 100) * crop.imgW;
+  const cropPixelH = (safeSpanH / 100) * crop.imgH;
+  const cropAspect = cropPixelW / cropPixelH;
+
+  let widthPct: number;
+  let heightPct: number;
+
+  if (cropAspect >= CARD_ASPECT) {
+    // Crop is wider than 4:3 -> fit height cleanly inside the card
+    heightPct = 10000 / safeSpanH;
+    widthPct = (heightPct * (crop.imgW / crop.imgH)) / CARD_ASPECT;
+  } else {
+    // Crop is taller than 4:3 -> fit width cleanly inside the card
+    widthPct = 10000 / safeSpanW;
+    heightPct = widthPct * CARD_ASPECT * (crop.imgH / crop.imgW);
+  }
+
+  const visibleSpanW = 10000 / widthPct;
+  const visibleSpanH = 10000 / heightPct;
+
+  const desiredCx = crop.focusX ?? (crop.left + crop.right) / 2;
+  const desiredCy = crop.focusY ?? (crop.top + crop.bottom) / 2;
+
+  const minCx = crop.left + visibleSpanW / 2;
+  const maxCx = crop.right - visibleSpanW / 2;
+  const minCy = crop.top + visibleSpanH / 2;
+  const maxCy = crop.bottom - visibleSpanH / 2;
+
+  const clampedCx =
+    minCx <= maxCx ? Math.max(minCx, Math.min(maxCx, desiredCx)) : (crop.left + crop.right) / 2;
+  const clampedCy =
+    minCy <= maxCy ? Math.max(minCy, Math.min(maxCy, desiredCy)) : (crop.top + crop.bottom) / 2;
+
+  return {
+    position: 'absolute',
+    width: `${widthPct.toFixed(2)}%`,
+    height: `${heightPct.toFixed(2)}%`,
+    maxWidth: 'none',
+    left: `${(50 - (clampedCx / 100) * widthPct).toFixed(2)}%`,
+    top: `${(50 - (clampedCy / 100) * heightPct).toFixed(2)}%`,
+  };
 }
 
 const ReviewerInitialBadge = React.memo(function ReviewerInitialBadge({
@@ -32,9 +85,11 @@ const ReviewerInitialBadge = React.memo(function ReviewerInitialBadge({
 const ReviewPhotoSlot = React.memo(function ReviewPhotoSlot({
   src,
   alt,
+  crop,
 }: {
   src: string;
   alt: string;
+  crop?: ReviewPhotoCrop;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -48,13 +103,18 @@ const ReviewPhotoSlot = React.memo(function ReviewPhotoSlot({
       <img
         src={src}
         alt={alt}
-        width={480}
-        height={360}
+        width={crop ? crop.imgW : 480}
+        height={crop ? crop.imgH : 360}
         loading="lazy"
         decoding="async"
         draggable={false}
         onError={() => setFailed(true)}
-        className="w-full h-full object-cover block"
+        style={crop ? getCroppedPhotoStyle(crop) : undefined}
+        className={
+          crop
+            ? 'object-cover object-center block select-none pointer-events-none'
+            : 'w-full h-full object-cover object-center block select-none pointer-events-none'
+        }
       />
     </div>
   );
@@ -71,11 +131,11 @@ const ReviewCard = React.memo(function ReviewCard({ review }: { review: Customer
       }}
       className="snap-start shrink-0 w-[82vw] max-w-[330px] sm:w-[320px] rounded-2xl border overflow-hidden flex flex-col transition-colors duration-700"
     >
-      {/* Renders only when a real user photo file exists and loads cleanly */}
       {review.photo ? (
         <ReviewPhotoSlot
           src={review.photo}
           alt={review.photoAlt || `${review.name} хэрэглэгчийн зураг`}
+          crop={review.photoCrop}
         />
       ) : null}
 
@@ -136,7 +196,7 @@ export const ReviewsSection = React.memo(function ReviewsSection() {
     <section
       id="reviews"
       aria-labelledby="reviews-heading"
-      style={{ contentVisibility: 'auto', containIntrinsicSize: '0 320px' }}
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '0 440px' }}
       className="w-full bg-transparent text-[var(--ink)] py-10 sm:py-16 overflow-x-clip font-sans transition-colors duration-700"
     >
       <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -195,7 +255,7 @@ export const ReviewsSection = React.memo(function ReviewsSection() {
         {/* Horizontal scroll-snap review cards row */}
         <div
           ref={scrollRef}
-          className="flex gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll scroll-row-x touch-pan-x"
+          className="flex gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll scroll-row-x scroll-smooth touch-pan-x"
         >
           {CUSTOMER_REVIEWS.map((review) => (
             <ReviewCard key={review.id} review={review} />

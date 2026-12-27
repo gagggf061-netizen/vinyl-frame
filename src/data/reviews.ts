@@ -1,29 +1,26 @@
 /**
  * Real Customer Reviews Data
- *
- * HOW TO ADD REAL REVIEW PHOTOS (NO GENERATED / STOCK / PLACEHOLDER IMAGES):
- * Drop the real cropped photo files into:
- *   src/assets/reviews/
- * using these exact filenames (jpg, jpeg, png, or webp):
- *   review-1.jpg  -> rev-01 (Saruulbn)
- *   review-2.jpg  -> rev-02 (B.Tseekvv)
- *   review-3.jpg  -> rev-03 (nomio_mgl)
- *   review-4.jpg  -> rev-04 (Т.Энхболд)
- *   review-5.jpg  -> rev-05 (Ganaa_UB)
- *   review-6.jpg  -> rev-06 (anuka.zz)
- *   review-7.jpg  -> rev-07 (bilguun.o)
- *   review-8.jpg  -> rev-08 (Chimeg_S)
- *   review-9.jpg  -> rev-09 (Naraa M)
- *   review-10.jpg -> rev-10 (temuulen99)
- *   review-11.jpg -> rev-11 (Oyunaa.B)
- *   review-12.jpg -> rev-12 (Zoloo__k)
- *   review-13.jpg -> rev-13 (Erkhem B.)
- *   review-14.jpg -> rev-14 (misheel_t)
- *
- * Files placed there are picked up automatically by Vite and shown inside the
- * matching review card with aspect-[4/3] object-cover. Until the real files
- * exist, each review renders cleanly without any photo box or placeholder.
+ * Photos live under public/images/reviews/review-1.jpg .. review-14.jpg
+ * (served at /images/reviews/review-1.jpg .. /images/reviews/review-14.jpg).
+ * Crop rectangles specify the clean product-only area inside each screenshot
+ * (percentage bounds of the unmodified JPEG) so no letterbox bars, UI dots,
+ * or caption strips appear in the 4:3 review card frame.
  */
+
+export interface ReviewPhotoCrop {
+  /** Intrinsic image dimensions (px) */
+  imgW: number;
+  imgH: number;
+  /** Safe product-only bounds as percentages (0–100) of the original image */
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  /** Optional vertical focal point (0–100) inside the original image */
+  focusY?: number;
+  /** Optional horizontal focal point (0–100) inside the original image */
+  focusX?: number;
+}
 
 export interface CustomerReview {
   id: string;
@@ -31,30 +28,12 @@ export interface CustomerReview {
   rating: 4 | 5;
   dateLabel: string;
   comment: string;
-  /** Expected local filename under src/assets/reviews/ (e.g. "review-1.jpg") */
-  photoFile?: string;
-  /** Resolved real photo URL when present in src/assets/reviews/ */
-  photo?: string;
-  photoAlt?: string;
+  photo: string;
+  photoAlt: string;
+  photoCrop?: ReviewPhotoCrop;
 }
 
-const localReviewPhotoModules = import.meta.glob<string>(
-  '../assets/reviews/*.{jpg,jpeg,png,webp}',
-  { eager: true, import: 'default' }
-);
-
-function resolveLocalReviewPhoto(photoFile: string | undefined): string | undefined {
-  if (!photoFile) return undefined;
-  const stem = photoFile.replace(/\.(jpg|jpeg|png|webp)$/i, '');
-  const matchEntry = Object.entries(localReviewPhotoModules).find(([path]) => {
-    const fileName = path.split('/').pop() || '';
-    const fileStem = fileName.replace(/\.(jpg|jpeg|png|webp)$/i, '');
-    return fileName === photoFile || fileStem === stem;
-  });
-  return matchEntry?.[1];
-}
-
-const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
+export const CUSTOMER_REVIEWS: CustomerReview[] = [
   {
     id: 'rev-01',
     name: 'Saruulbn',
@@ -62,8 +41,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '2 хоногийн өмнө',
     comment:
       'Найз залуугийнхаа төрсөн өдөрт захиалсан. Ширээн дээр нь яг гоё зохиж байна, утсаараа хүргэхэд л дуу шууд тоглоод үнэхээр баярласан.',
-    photoFile: 'review-1.jpg',
+    photo: '/images/reviews/review-1.jpg',
     photoAlt: 'Saruulbn хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 17, top: 18, right: 93, bottom: 85, focusY: 46 },
   },
   {
     id: 'rev-02',
@@ -72,8 +52,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '3 хоногийн өмнө',
     comment:
       '9 дисктэй градиент артайг нь авлаа. Өнгөний уусалт, хар хүрээний чанар бодит дээрээ зурагнаасаа ч илүү цэвэрхэн юм байна.',
-    photoFile: 'review-2.jpg',
+    photo: '/images/reviews/review-2.jpg',
     photoAlt: 'B.Tseekvv хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 21, top: 15, right: 91, bottom: 48 },
   },
   {
     id: 'rev-03',
@@ -82,8 +63,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '4 хоногийн өмнө',
     comment:
       'Ажлынхаа ширээн дээр гарныхаа ард тавьсан чинь өрөөний уур амьсгал тэр чигтээ өөр болчихлоо. Орой бүр асааж дуу сонсдог болсон.',
-    photoFile: 'review-3.jpg',
+    photo: '/images/reviews/review-3.jpg',
     photoAlt: 'nomio_mgl хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 12, top: 30, right: 97, bottom: 72 },
   },
   {
     id: 'rev-04',
@@ -92,8 +74,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '5 хоногийн өмнө',
     comment:
       'Дуртай дуунуудынхаа коверыг ард нь коллаж болгоод хийлгэсэн. Дууны холбоос бүгд яг таг, NFC нь шууд уншиж байна.',
-    photoFile: 'review-4.jpg',
+    photo: '/images/reviews/review-4.jpg',
     photoAlt: 'Т.Энхболд хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 26, top: 26, right: 89, bottom: 76, focusY: 50 },
   },
   {
     id: 'rev-05',
@@ -102,8 +85,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '6 хоногийн өмнө',
     comment:
       'Улаан концертын гэрэлтэй дэвсгэр үнэхээр тасархай харагддаг юм байна. Ханан дээр өлгөсөн чинь ирсэн найзууд бүгд асуусан.',
-    photoFile: 'review-5.jpg',
+    photo: '/images/reviews/review-5.jpg',
     photoAlt: 'Ganaa_UB хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 787, imgH: 1249, left: 17, top: 34, right: 98, bottom: 72 },
   },
   {
     id: 'rev-06',
@@ -112,8 +96,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '1 долоо хоногийн өмнө',
     comment:
       'Цэнхэр тэнгэр шиг уусалт нь маш зөөлхөн гоё өнгөтэй. Улаанбаатарт хүргэлт нь хурдан ирсэн, сав баглаа боодол найдвартай байлаа.',
-    photoFile: 'review-6.jpg',
+    photo: '/images/reviews/review-6.jpg',
     photoAlt: 'anuka.zz хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 20, top: 27, right: 92, bottom: 84, focusY: 51 },
   },
   {
     id: 'rev-07',
@@ -122,8 +107,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '1 долоо хоногийн өмнө',
     comment:
       '16 дисктэйг нь авч бүх дуртай монгол дуунуудаа нэг дор багтаасан. Нэг бүрийг нь утсаараа дарж сонсоход их гоё мэдрэмж өгдөг.',
-    photoFile: 'review-7.jpg',
+    photo: '/images/reviews/review-7.jpg',
     photoAlt: 'bilguun.o хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 16, top: 36, right: 96, bottom: 68, focusX: 58 },
   },
   {
     id: 'rev-08',
@@ -132,8 +118,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '9 хоногийн өмнө',
     comment:
       'Ээж, ах хоёрт бэлэг болгож хуучны поп стильтэй коллаж дэвсгэртэйг хийлгэсэн. Алтлаг өнгө нь бодит дээрээ маш тансаг харагдаж байна.',
-    photoFile: 'review-8.jpg',
+    photo: '/images/reviews/review-8.jpg',
     photoAlt: 'Chimeg_S хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 0, top: 20, right: 94, bottom: 96, focusY: 52 },
   },
   {
     id: 'rev-09',
@@ -142,8 +129,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '11 хоногийн өмнө',
     comment:
       'Номин ногоон уусалттай 9 дисктэйг нь авлаа. Жаазны булангийн хийц цэвэрхэн, хананд өлгөхөд жин нь ч яг тохиромжтой.',
-    photoFile: 'review-9.jpg',
+    photo: '/images/reviews/review-9.jpg',
     photoAlt: 'Naraa M хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 15, top: 31, right: 96, bottom: 72 },
   },
   {
     id: 'rev-10',
@@ -152,8 +140,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '2 долоо хоногийн өмнө',
     comment:
       '6 дисктэйг нь найз охиндоо авч өгсөн. Дуугаа өөрөө сонгоод хийлгэдэг нь их таалагдлаа, жижигхэн хөөрхөн бэлэг болсон.',
-    photoFile: 'review-10.jpg',
+    photo: '/images/reviews/review-10.jpg',
     photoAlt: 'temuulen99 хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 4, top: 0, right: 96, bottom: 92, focusY: 42 },
   },
   {
     id: 'rev-11',
@@ -162,8 +151,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '2 долоо хоногийн өмнө',
     comment:
       'Шөнийн тэнгэр шиг бараан цэнхэр дэвсгэр нь гэрлийн дор гоё гялалздаг. Дуунууд нь бүтэн тоглодог нь хамгийн том давуу тал байна.',
-    photoFile: 'review-11.jpg',
+    photo: '/images/reviews/review-11.jpg',
     photoAlt: 'Oyunaa.B хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 2, top: 4, right: 95, bottom: 97, focusY: 36 },
   },
   {
     id: 'rev-12',
@@ -172,8 +162,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '3 долоо хоногийн өмнө',
     comment:
       'Нар жаргах өнгөтэйг захиалахад өөрөө зургаа тааруулах хэсэг нь амархан байсан. Ирсэн нь яг өөрийн тохируулснаараа байна.',
-    photoFile: 'review-12.jpg',
+    photo: '/images/reviews/review-12.jpg',
     photoAlt: 'Zoloo__k хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 6, top: 31, right: 99, bottom: 72 },
   },
   {
     id: 'rev-13',
@@ -182,8 +173,9 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '3 долоо хоногийн өмнө',
     comment:
       'Хар цагаан коллажтай 16 дисктэй жааз зочны өрөөнд маш цэгцтэй минимал харагдаж байна. Хоёр дахь захиалгаа дахиж хийх бодолтой байгаа.',
-    photoFile: 'review-13.jpg',
+    photo: '/images/reviews/review-13.jpg',
     photoAlt: 'Erkhem B. хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 0, top: 24, right: 98, bottom: 80, focusY: 48 },
   },
   {
     id: 'rev-14',
@@ -192,12 +184,8 @@ const RAW_CUSTOMER_REVIEWS: Omit<CustomerReview, 'photo'>[] = [
     dateLabel: '1 сарын өмнө',
     comment:
       'Зөөлөн лаванда өнгөтэйг өрөөндөө авсан. Хурдан шуурхай хийж хүргэж өгсөнд баярлалаа, чанартай гоё бүтээгдэхүүн байна.',
-    photoFile: 'review-14.jpg',
+    photo: '/images/reviews/review-14.jpg',
     photoAlt: 'misheel_t хэрэглэгчийн бодит зураг',
+    photoCrop: { imgW: 813, imgH: 1249, left: 5, top: 9, right: 97, bottom: 95, focusY: 36 },
   },
 ];
-
-export const CUSTOMER_REVIEWS: CustomerReview[] = RAW_CUSTOMER_REVIEWS.map((review) => ({
-  ...review,
-  photo: resolveLocalReviewPhoto(review.photoFile),
-}));
