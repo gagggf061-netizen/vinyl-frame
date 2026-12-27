@@ -1,3 +1,4 @@
+import React from 'react';
 import { motion } from 'framer-motion';
 import { FRAME_PRODUCTS } from '../data/catalog';
 
@@ -132,7 +133,10 @@ function TypesCollage() {
           <img
             src={frame.imageUrl}
             alt={frame.name}
+            width={400}
+            height={300}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover aspect-[4/3] transition-transform duration-500 group-hover:scale-[1.04]"
           />
@@ -196,10 +200,11 @@ function BackingShowcase() {
   );
 }
 
-export function ProductDetailsSection() {
+export const ProductDetailsSection = React.memo(function ProductDetailsSection() {
   return (
     <section
       id="details"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '0 3200px' }}
       className="w-full bg-transparent text-[var(--ink)] py-12 sm:py-20 overflow-x-clip font-sans transition-colors duration-700"
     >
       <div className="w-full max-w-[1060px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-14">
@@ -241,8 +246,10 @@ export function ProductDetailsSection() {
                   backgroundColor: 'var(--glass)',
                   borderColor: 'var(--glass-border)',
                   boxShadow: 'var(--card-shadow)',
+                  contentVisibility: 'auto',
+                  containIntrinsicSize: '0 380px',
                 }}
-                className="group rounded-[24px] border backdrop-blur-md transition-all duration-700 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
+                className="group rounded-[24px] border transition-colors duration-700 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
               >
                 {/* Media Column */}
                 <div
@@ -259,9 +266,12 @@ export function ProductDetailsSection() {
                     <img
                       src={card.imageUrl}
                       alt={card.alt}
+                      width={640}
+                      height={480}
                       loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
-                      className={`w-full h-full object-cover transition-transform duration-700 ease-out will-change-transform ${
+                      className={`w-full h-full object-cover transition-transform duration-700 ease-out ${
                         card.imageClassName || 'group-hover:scale-[1.04]'
                       }`}
                     />
@@ -306,7 +316,7 @@ export function ProductDetailsSection() {
             borderColor: 'var(--glass-border)',
             boxShadow: 'var(--card-shadow)',
           }}
-          className="rounded-2xl border backdrop-blur-md text-[var(--ink)] px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-700"
+          className="rounded-2xl border text-[var(--ink)] px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors duration-700"
         >
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[var(--accent-price)]">Захиалгын тэмдэглэл</p>
@@ -324,4 +334,4 @@ export function ProductDetailsSection() {
       </div>
     </section>
   );
-}
+});

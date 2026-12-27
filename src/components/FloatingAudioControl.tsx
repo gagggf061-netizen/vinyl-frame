@@ -24,7 +24,7 @@ export function FloatingAudioControl({
       whileTap={{ scale: 0.95 }}
       aria-label={isPlaying ? 'Арын ая зогсоох' : 'Арын ая тоглуулах'}
       aria-pressed={isPlaying}
-      className={`fixed bottom-4 right-4 z-40 h-11 px-3.5 rounded-full bg-[#141413]/92 text-[#F2EFE9] border border-white/15 backdrop-blur-md shadow-[0_12px_30px_rgba(0,0,0,0.28)] hover:bg-[#912822] transition-colors flex items-center gap-2.5 cursor-pointer ${className}`}
+      className={`fixed bottom-4 right-4 z-40 h-11 px-3.5 rounded-full bg-[#141413]/96 text-[#F2EFE9] border border-white/15 shadow-[0_8px_20px_rgba(0,0,0,0.24)] hover:bg-[#912822] transition-colors flex items-center gap-2.5 cursor-pointer ${className}`}
     >
       <span className="h-6 w-6 rounded-full bg-white/14 flex items-center justify-center shrink-0">
         {isPlaying ? (

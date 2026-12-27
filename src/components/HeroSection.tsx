@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, Menu, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { formatDuration } from '../data/catalog';
 import { HERO_FEATURED_COUNT } from '../data/mongolianTracks';
-import { useGlobalPlayer } from '../context/GlobalPlayerContext';
+import { useGlobalPlayer, usePlayerProgress } from '../context/GlobalPlayerContext';
 import { useArtworkTheme } from '../context/ArtworkThemeContext';
 
 interface HeroSectionProps {
@@ -21,14 +21,107 @@ function getInitial(title: string): string {
   return (match ? match[0] : trimmed[0]).toUpperCase();
 }
 
-export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSectionProps) {
+const HeroProgressBar = React.memo(function HeroProgressBar({
+  isLightBackdrop,
+  isBuffering,
+  isPlaying,
+  seekToMs,
+}: {
+  isLightBackdrop: boolean;
+  isBuffering: boolean;
+  isPlaying: boolean;
+  seekToMs: (ms: number) => void;
+}) {
+  const { positionMs, durationMs } = usePlayerProgress();
+  const progressRatio =
+    durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0;
+
+  const handleSeekBar = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || durationMs <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    seekToMs(ratio * durationMs);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div
+        role="slider"
+        aria-label="Дууны явц"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(durationMs / 1000)}
+        aria-valuenow={Math.round(positionMs / 1000)}
+        tabIndex={0}
+        onClick={handleSeekBar}
+        className="group relative h-4 flex items-center cursor-pointer"
+      >
+        <div
+          className={`w-full h-1.5 rounded-full overflow-hidden transition-colors duration-500 ${
+            isLightBackdrop ? 'bg-[#141413]/18' : 'bg-white/25'
+          }`}
+        >
+          <div
+            className={`w-full h-full rounded-full origin-left transition-colors duration-500 ${
+              isLightBackdrop ? 'bg-[#141413]' : 'bg-white'
+            }`}
+            style={{
+              transform: `scaleX(${progressRatio})`,
+              transition: 'transform 180ms linear',
+            }}
+          />
+        </div>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-0`}
+        >
+          <span
+            className="block w-full h-0"
+            style={{
+              transform: `translate3d(${progressRatio * 100}%, 0, 0)`,
+              transition: 'transform 180ms linear',
+            }}
+          >
+            <span
+              className={`block -translate-x-1/2 -translate-y-1/2 h-3 w-3 rounded-full shadow transition-transform group-hover:scale-125 ${
+                isLightBackdrop ? 'bg-[#141413]' : 'bg-white'
+              }`}
+            />
+          </span>
+        </span>
+      </div>
+
+      <div
+        className={`flex items-center justify-between text-[11px] font-semibold tabular-nums transition-colors duration-500 ${
+          isLightBackdrop ? 'text-[#141413]/80' : 'text-white/75'
+        }`}
+      >
+        <span>{formatDuration(positionMs / 1000)}</span>
+        <span
+          className={`text-[10.5px] font-medium transition-colors duration-500 ${
+            isLightBackdrop ? 'text-[#141413]/72' : 'text-white/70'
+          }`}
+        >
+          {isBuffering && !isPlaying
+            ? 'Ачаалж байна...'
+            : isPlaying
+              ? 'Тоглож байна'
+              : 'Дарж дууг эхлүүлнэ үү'}
+        </span>
+        <span>{formatDuration(durationMs / 1000)}</span>
+      </div>
+    </div>
+  );
+});
+
+export const HeroSection = React.memo(function HeroSection({
+  onScrollToProduct,
+  onOpenCustomizer,
+}: HeroSectionProps) {
   const {
     queue,
     activeIndex,
     isPlaying,
     isBuffering,
-    positionMs,
-    durationMs,
     hasInteracted,
     selectTrackIndex,
     togglePlayPause,
@@ -52,16 +145,6 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
     locked: 'none' | 'horizontal' | 'vertical';
   } | null>(null);
   const suppressCardClickRef = useRef(false);
-
-  const progressRatio =
-    durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0;
-
-  const handleSeekBar = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || durationMs <= 0) return;
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    seekToMs(ratio * durationMs);
-  };
 
   // Touch + mouse drag swipe left/right on the 3D coverflow carousel
   const handleCarouselPointerDown = (e: React.PointerEvent) => {
@@ -171,7 +254,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
             type="button"
             aria-label="Цэс нээх"
             onClick={() => setMenuOpen((v) => !v)}
-            className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md cursor-pointer active:scale-95 transition-all duration-500"
+            className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-strong)] text-[var(--ink)] cursor-pointer active:scale-95 transition-colors duration-500"
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -187,7 +270,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             style={{ backgroundColor: 'var(--menu-bg)' }}
-            className="md:hidden absolute top-[60px] inset-x-4 z-40 rounded-2xl border border-[var(--glass-border)] backdrop-blur-xl p-4 shadow-2xl flex flex-col gap-3 text-[var(--ink)]"
+            className="md:hidden absolute top-[60px] inset-x-4 z-40 rounded-2xl border border-[var(--glass-border)] p-4 shadow-xl flex flex-col gap-3 text-[var(--ink)]"
           >
             <a
               href="#product"
@@ -305,7 +388,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
                       : { type: 'spring', stiffness: 260, damping: 28, mass: 0.9 }
                   }
                   style={{ zIndex, transformStyle: 'preserve-3d' }}
-                  className={`absolute w-[198px] h-[198px] sm:w-[272px] sm:h-[272px] rounded-3xl overflow-hidden shadow-[0_26px_64px_rgba(0,0,0,0.58)] focus:outline-none ${
+                  className={`absolute w-[198px] h-[198px] sm:w-[272px] sm:h-[272px] rounded-3xl overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.42)] sm:shadow-[0_24px_56px_rgba(0,0,0,0.52)] focus:outline-none ${
                     isCenter
                       ? 'ring-1 ring-white/30 cursor-grab active:cursor-grabbing'
                       : 'ring-1 ring-white/15 cursor-pointer'
@@ -330,6 +413,7 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
                         height={640}
                         decoding="async"
                         loading={abs <= 1 ? 'eager' : 'lazy'}
+                        fetchPriority={isCenter ? 'high' : 'auto'}
                         draggable={false}
                         onError={() =>
                           setFailedArtUrls((prev) => ({ ...prev, [artUrl]: true }))
@@ -370,59 +454,13 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
 
         {/* Player Controls BELOW the Carousel (Prev / Large Play-Pause / Next + Progress Bar) */}
         <div className="w-full max-w-[360px] px-2 space-y-2.5 sm:space-y-3.5">
-          {/* Progress Bar with elapsed / total time (tap to seek) */}
-          <div className="space-y-1.5">
-            <div
-              role="slider"
-              aria-label="Дууны явц"
-              aria-valuemin={0}
-              aria-valuemax={Math.round(durationMs / 1000)}
-              aria-valuenow={Math.round(positionMs / 1000)}
-              tabIndex={0}
-              onClick={handleSeekBar}
-              className="group relative h-4 flex items-center cursor-pointer"
-            >
-              <div
-                className={`w-full h-1.5 rounded-full overflow-hidden transition-colors duration-500 ${
-                  isLightBackdrop ? 'bg-[#141413]/18' : 'bg-white/25'
-                }`}
-              >
-                <div
-                  className={`h-full rounded-full transition-[width,background-color] duration-150 ${
-                    isLightBackdrop ? 'bg-[#141413]' : 'bg-white'
-                  }`}
-                  style={{ width: `${progressRatio * 100}%` }}
-                />
-              </div>
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3 w-3 rounded-full shadow transition-all group-hover:scale-125 ${
-                  isLightBackdrop ? 'bg-[#141413]' : 'bg-white'
-                }`}
-                style={{ left: `${progressRatio * 100}%` }}
-              />
-            </div>
-
-            <div
-              className={`flex items-center justify-between text-[11px] font-semibold tabular-nums transition-colors duration-500 ${
-                isLightBackdrop ? 'text-[#141413]/80' : 'text-white/75'
-              }`}
-            >
-              <span>{formatDuration(positionMs / 1000)}</span>
-              <span
-                className={`text-[10.5px] font-medium transition-colors duration-500 ${
-                  isLightBackdrop ? 'text-[#141413]/72' : 'text-white/70'
-                }`}
-              >
-                {isBuffering && !isPlaying
-                  ? 'Ачаалж байна...'
-                  : isPlaying
-                    ? 'Тоглож байна'
-                    : 'Дарж дууг эхлүүлнэ үү'}
-              </span>
-              <span>{formatDuration(durationMs / 1000)}</span>
-            </div>
-          </div>
+          {/* Isolated Progress Bar with elapsed / total time (tap to seek) */}
+          <HeroProgressBar
+            isLightBackdrop={isLightBackdrop}
+            isBuffering={isBuffering}
+            isPlaying={isPlaying}
+            seekToMs={seekToMs}
+          />
 
           {/* Centered Transport Controls */}
           <div className="flex items-center justify-center gap-6">
@@ -489,4 +527,4 @@ export function HeroSection({ onScrollToProduct, onOpenCustomizer }: HeroSection
       </div>
     </section>
   );
-}
+});

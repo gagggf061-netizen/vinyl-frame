@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, Music, ShoppingBag } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
+import { useIsInViewport } from '../hooks/useIsInViewport';
 import { UNIFIED_FRAME_OUTER_CLASS } from '../data/catalog';
 import {
   calculateFramePrice,
@@ -30,7 +31,7 @@ interface FrameShowcaseMainProps {
   onOpenOrderWindow: () => void;
 }
 
-export function FrameShowcaseMain({
+export const FrameShowcaseMain = React.memo(function FrameShowcaseMain({
   selectedFrame,
   selectedVersion,
   onSelectVersion,
@@ -44,6 +45,9 @@ export function FrameShowcaseMain({
 }: FrameShowcaseMainProps) {
   const { currentSong, currentArtworkUrl, isPlaying, togglePlayPause } = useGlobalPlayer();
   const [bluetoothNote, setBluetoothNote] = useState<string | null>(null);
+  const frameContainerRef = useRef<HTMLDivElement | null>(null);
+  const isFrameVisible = useIsInViewport(frameContainerRef);
+  const animateVisuals = isPlaying && isFrameVisible;
   const lastBaseVersionRef = useRef<Exclude<FrameVersionId, 'bluetooth'>>(
     selectedVersion === 'rechargeable' ? 'rechargeable' : 'standard'
   );
@@ -78,6 +82,7 @@ export function FrameShowcaseMain({
       <div className="w-full max-w-[780px] mx-auto px-4 sm:px-6 space-y-5 sm:space-y-6">
         {/* (a) FRAME DIRECTLY FIRST */}
         <motion.div
+          ref={frameContainerRef}
           role="button"
           tabIndex={0}
           onClick={onOpenSongsWindow}
@@ -97,13 +102,14 @@ export function FrameShowcaseMain({
           aria-label="Жааз дээр дарж дуу сонгох цонх нээх"
           className="group relative block w-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#912822] rounded-sm"
         >
-          {/* Ambient warm backlight pulse behind the frame (honestly driven by playback) */}
+          {/* Ambient warm backlight pulse behind the frame (pauses visually when offscreen) */}
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute -inset-3 sm:-inset-5 rounded-3xl transition-opacity duration-700 ${
               isPlaying ? 'opacity-100 animate-backlight-pulse' : 'opacity-0'
             }`}
             style={{
+              animationPlayState: animateVisuals ? 'running' : 'paused',
               background:
                 'radial-gradient(ellipse at 50% 50%, rgba(255,196,102,0.58) 0%, rgba(255,148,54,0.22) 50%, rgba(255,148,54,0) 78%)',
             }}
@@ -113,9 +119,9 @@ export function FrameShowcaseMain({
             frame={selectedFrame}
             frameBackground={frameBackground}
             cleanView={false}
-            className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_26px_60px_rgba(0,0,0,0.34)] transition-transform duration-300 group-hover:scale-[1.008]`}
+            className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none shadow-[0_12px_28px_rgba(0,0,0,0.28)] sm:shadow-[0_24px_56px_rgba(0,0,0,0.34)] transition-transform duration-300 group-hover:scale-[1.008]`}
           >
-            {/* Big disc: displays current song artwork, spins when playing (keeps angle when paused), tap toggles play/pause only */}
+            {/* Big disc: displays current song artwork, spins when playing (keeps angle when paused/offscreen), tap toggles play/pause only */}
             <button
               type="button"
               data-big-disc-toggle="true"
@@ -135,7 +141,7 @@ export function FrameShowcaseMain({
             >
               <VinylDiscPreview
                 labelImageUrl={currentArtworkUrl}
-                isPlaying={isPlaying}
+                isPlaying={animateVisuals}
                 hideBlueLabel
                 sizeClass="w-full h-full"
                 alt={currentSong.title}
@@ -192,7 +198,7 @@ export function FrameShowcaseMain({
                     borderColor: active ? 'var(--glass-border-strong)' : 'var(--glass-border)',
                     boxShadow: active ? 'var(--card-shadow)' : undefined,
                   }}
-                  className="w-full rounded-2xl border backdrop-blur-md px-4 py-3 text-left transition-all duration-300 cursor-pointer flex items-center justify-between gap-3 hover:brightness-[1.04]"
+                  className="w-full rounded-2xl border px-4 py-3 text-left transition-colors duration-300 cursor-pointer flex items-center justify-between gap-3 hover:brightness-[1.04]"
                 >
                   <span className="text-sm font-bold text-[var(--ink)] leading-snug transition-colors duration-700">
                     {mat.label}
@@ -226,7 +232,7 @@ export function FrameShowcaseMain({
           <button
             type="button"
             onClick={onOpenOrderWindow}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#912822] hover:bg-[#761E19] active:scale-[0.98] text-white px-4 sm:px-7 py-3.5 text-sm sm:text-base font-bold transition-all cursor-pointer whitespace-nowrap shadow-md"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#912822] hover:bg-[#761E19] active:scale-[0.98] text-white px-4 sm:px-7 py-3.5 text-sm sm:text-base font-bold transition-colors cursor-pointer whitespace-nowrap shadow-sm sm:shadow-md"
           >
             <ShoppingBag className="h-4 w-4 shrink-0" />
             <span>Авах</span>
@@ -239,7 +245,7 @@ export function FrameShowcaseMain({
               backgroundColor: 'var(--btn-secondary-bg)',
               color: 'var(--btn-secondary-text)',
             }}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full active:scale-[0.98] hover:opacity-92 px-4 sm:px-6 py-3.5 text-sm sm:text-base font-bold transition-all duration-500 cursor-pointer whitespace-nowrap shadow-md"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-full active:scale-[0.98] hover:opacity-92 px-4 sm:px-6 py-3.5 text-sm sm:text-base font-bold transition-colors duration-500 cursor-pointer whitespace-nowrap shadow-sm sm:shadow-md"
           >
             <Music className="h-4 w-4 shrink-0" />
             <span>Дуу сонгох</span>
@@ -272,8 +278,8 @@ export function FrameShowcaseMain({
                           color: unavailable ? 'var(--ink-muted)' : 'var(--ink)',
                         }
                   }
-                  className={`min-h-[54px] sm:min-h-[58px] rounded-2xl border backdrop-blur-md px-1.5 py-2 sm:px-3.5 sm:py-3 text-center text-[11px] sm:text-sm font-bold leading-tight break-words transition-all duration-300 cursor-pointer flex items-center justify-center min-w-0 ${
-                    active ? 'shadow-md ring-2 ring-[#912822]/40' : unavailable ? 'opacity-72' : 'hover:opacity-95'
+                  className={`min-h-[54px] sm:min-h-[58px] rounded-2xl border px-1.5 py-2 sm:px-3.5 sm:py-3 text-center text-[11px] sm:text-sm font-bold leading-tight break-words transition-colors duration-300 cursor-pointer flex items-center justify-center min-w-0 ${
+                    active ? 'shadow-sm ring-2 ring-[#912822]/40' : unavailable ? 'opacity-72' : 'hover:opacity-95'
                   }`}
                 >
                   <span className="break-words">{ver.label}</span>
@@ -290,7 +296,7 @@ export function FrameShowcaseMain({
                 color: 'var(--accent-soft-text)',
                 borderColor: 'var(--glass-border)',
               }}
-              className="inline-flex items-center gap-2 rounded-xl border backdrop-blur-md px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors duration-500"
+              className="inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors duration-500"
             >
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{bluetoothNote}</span>
@@ -310,7 +316,7 @@ export function FrameShowcaseMain({
                 borderColor: 'var(--glass-border)',
                 boxShadow: 'var(--card-shadow)',
               }}
-              className="rounded-2xl border backdrop-blur-md p-4 sm:p-5 space-y-3 transition-colors duration-700"
+              className="rounded-2xl border p-4 sm:p-5 space-y-3 transition-colors duration-700"
             >
               <div>
                 <h3 className="text-base font-bold text-[var(--ink)]">{activeVersion.label}</h3>
@@ -355,4 +361,4 @@ export function FrameShowcaseMain({
       </div>
     </section>
   );
-}
+});

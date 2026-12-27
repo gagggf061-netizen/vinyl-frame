@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArtworkBackdropLayer, useArtworkTheme } from '../context/ArtworkThemeContext';
 
-function BackdropLayerSurface({
+const BackdropLayerSurface = React.memo(function BackdropLayerSurface({
   layer,
   animateIn,
 }: {
@@ -10,37 +10,44 @@ function BackdropLayerSurface({
   animateIn: boolean;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const src = layer.blurredArtUrl || layer.artUrl;
+  const isPreblurred = Boolean(layer.blurredArtUrl);
 
   useEffect(() => {
     setImgFailed(false);
-  }, [layer.artUrl]);
+  }, [src]);
 
-  const showImg = Boolean(layer.artUrl && !imgFailed);
+  const showImg = Boolean(src && !imgFailed);
 
   return (
     <motion.div
       initial={animateIn ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
       className="absolute inset-0 overflow-hidden"
-      style={{ background: layer.theme.gradientCss }}
+      style={{
+        background: layer.theme.gradientCss,
+        transform: 'translateZ(0)',
+        willChange: animateIn ? 'opacity' : 'auto',
+      }}
     >
-      {showImg && layer.artUrl && (
+      {showImg && src && (
         <img
-          src={layer.artUrl}
+          src={src}
           alt=""
-          width={640}
-          height={640}
+          width={64}
+          height={64}
           decoding="async"
           draggable={false}
           onError={() => setImgFailed(true)}
-          className={`absolute inset-0 w-full h-full object-cover object-center scale-[1.32] blur-[58px] saturate-135 transition-opacity duration-700 ${
-            layer.theme.isLight ? 'opacity-68' : 'opacity-78'
-          }`}
+          style={{ transform: 'translateZ(0) scale(1.18)' }}
+          className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500 ${
+            isPreblurred ? '' : 'blur-[24px] saturate-125'
+          } ${layer.theme.isLight ? 'opacity-68' : 'opacity-78'}`}
         />
       )}
 
-      {/* Single continuous atmospheric veil integrated into the same layer */}
+      {/* Single continuous atmospheric veil integrated into the same composited layer */}
       <div
         aria-hidden="true"
         className="absolute inset-0"
@@ -48,17 +55,21 @@ function BackdropLayerSurface({
       />
     </motion.div>
   );
-}
+});
 
 /**
- * Viewport-fixed continuous artwork-derived background sitting behind the entire
- * main page so hero, frame, controls, details, reviews, and footer flow on one
- * seamless surface with smooth crossfades on every song change.
+ * Viewport-fixed continuous artwork-derived background using a pre-blurred static
+ * bitmap layer baked once per song change so mobile scroll stays silky at 60fps
+ * without live backdrop-filter or large CSS blur repaints.
  */
-export function ContinuousSongBackdrop({ active }: { active: boolean }) {
+export const ContinuousSongBackdrop = React.memo(function ContinuousSongBackdrop({
+  active,
+}: {
+  active: boolean;
+}) {
   const { activeLayer, previousLayer, theme } = useArtworkTheme();
 
-  // Keep overscroll / html / body color synchronized with the active song while on main view
+  // Keep overscroll / html / body color synchronized with the active song
   useEffect(() => {
     if (!active || typeof document === 'undefined') return;
     const prevHtmlBg = document.documentElement.style.backgroundColor;
@@ -76,10 +87,12 @@ export function ContinuousSongBackdrop({ active }: { active: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
+      className="fixed top-0 left-0 right-0 h-[100lvh] z-0 pointer-events-none overflow-hidden select-none"
       style={{
         backgroundColor: theme.pageBg,
-        transition: 'background-color 900ms cubic-bezier(0.22, 1, 0.36, 1)',
+        contain: 'strict',
+        transform: 'translateZ(0)',
+        transition: 'background-color 850ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       {/* Keep previous artwork fully visible underneath until the new artwork fades over it */}
@@ -98,4 +111,4 @@ export function ContinuousSongBackdrop({ active }: { active: boolean }) {
       />
     </div>
   );
-}
+});

@@ -228,3 +228,15 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+.scroll-row-x {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Lighter card shadows on phones to avoid expensive blurred repaints during scroll */
+@media (max-width: 767px) {
+  [style*='--card-shadow'] {
+    --card-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+  }
+}

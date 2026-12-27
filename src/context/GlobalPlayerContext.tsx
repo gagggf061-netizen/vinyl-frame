@@ -17,8 +17,6 @@ interface GlobalPlayerContextValue {
   isPlaying: boolean;
   isBuffering: boolean;
   playbackNotice: string | null;
-  positionMs: number;
-  durationMs: number;
   hasInteracted: boolean;
   selectTrackIndex: (index: number, shouldPlay?: boolean) => void;
   playSong: (song: Song) => void;
@@ -27,6 +25,11 @@ interface GlobalPlayerContextValue {
   nextTrack: () => void;
   seekToMs: (ms: number) => void;
   resolveArtwork: (song: Song, size?: 'small' | 'large') => string | undefined;
+}
+
+interface PlayerProgressContextValue {
+  positionMs: number;
+  durationMs: number;
 }
 
 const YT_PLAYER_STATE = {
@@ -58,6 +61,7 @@ function getYouTubeCandidates(song: Song | null | undefined): string[] {
 }
 
 const GlobalPlayerContext = createContext<GlobalPlayerContextValue | null>(null);
+const PlayerProgressContext = createContext<PlayerProgressContextValue | null>(null);
 
 export function GlobalPlayerProvider({ children }: { children: React.ReactNode }) {
   const queue = MONGOLIAN_TRACKS;
@@ -77,6 +81,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
   const playerReadyRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
+  const lastAudioTickRef = useRef(0);
 
   const initialCandidates = getYouTubeCandidates(queue[0]);
   const candidateListRef = useRef<string[]>(initialCandidates);
@@ -374,26 +379,29 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     };
   }, [stopMp3]);
 
-  // Poll real currentTime & duration from YouTube IFrame API while playing
+  // Poll real currentTime & duration from YouTube IFrame API at ~2.5Hz while playing & visible
   useEffect(() => {
     if (!isPlaying || overrideMp3Song) return;
 
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const player = playerRef.current;
       if (!player || !playerReadyRef.current) return;
       try {
         const cur = player.getCurrentTime();
         const dur = player.getDuration();
         if (Number.isFinite(cur) && cur >= 0) {
-          setPositionMs(cur * 1000);
+          const nextPos = cur * 1000;
+          setPositionMs((prev) => (Math.abs(prev - nextPos) >= 120 ? nextPos : prev));
         }
         if (Number.isFinite(dur) && dur > 0) {
-          setDurationMs(dur * 1000);
+          const nextDur = dur * 1000;
+          setDurationMs((prev) => (Math.abs(prev - nextDur) >= 250 ? nextDur : prev));
         }
       } catch {
         // Ignore transient player polling errors
       }
-    }, 250);
+    }, 400);
 
     return () => window.clearInterval(timer);
   }, [isPlaying, overrideMp3Song]);
@@ -638,8 +646,6 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
       isPlaying,
       isBuffering,
       playbackNotice,
-      positionMs,
-      durationMs,
       hasInteracted,
       selectTrackIndex,
       playSong,
@@ -658,8 +664,6 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
       isPlaying,
       isBuffering,
       playbackNotice,
-      positionMs,
-      durationMs,
       hasInteracted,
       selectTrackIndex,
       playSong,
@@ -671,16 +675,23 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     ]
   );
 
+  const progressValue = useMemo<PlayerProgressContextValue>(
+    () => ({ positionMs, durationMs }),
+    [positionMs, durationMs]
+  );
+
   return (
     <GlobalPlayerContext.Provider value={value}>
-      {children}
+      <PlayerProgressContext.Provider value={progressValue}>
+        {children}
+      </PlayerProgressContext.Provider>
 
       {/* Brief non-blocking notice if a YouTube video fails after all fallbacks */}
       {playbackNotice && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[94px] left-1/2 -translate-x-1/2 z-50 max-w-[min(calc(100%-2rem),420px)] rounded-full bg-[#141413]/92 text-[#F2EFE9] px-4 py-2 text-xs font-medium shadow-lg backdrop-blur-md pointer-events-none text-center"
+          className="fixed bottom-[94px] left-1/2 -translate-x-1/2 z-50 max-w-[min(calc(100%-2rem),420px)] rounded-full bg-[#141413]/95 text-[#F2EFE9] px-4 py-2 text-xs font-medium shadow-md pointer-events-none text-center"
         >
           {playbackNotice}
         </div>
@@ -704,7 +715,12 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
         }}
         onWaiting={() => setIsBuffering(true)}
         onPlaying={() => setIsBuffering(false)}
-        onTimeUpdate={(e) => setPositionMs(e.currentTarget.currentTime * 1000)}
+        onTimeUpdate={(e) => {
+          const now = performance.now();
+          if (now - lastAudioTickRef.current < 350) return;
+          lastAudioTickRef.current = now;
+          setPositionMs(e.currentTarget.currentTime * 1000);
+        }}
         onLoadedMetadata={(e) => {
           if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
             setDurationMs(e.currentTarget.duration * 1000);
@@ -728,6 +744,14 @@ export function useGlobalPlayer(): GlobalPlayerContextValue {
   const ctx = useContext(GlobalPlayerContext);
   if (!ctx) {
     throw new Error('useGlobalPlayer must be used inside GlobalPlayerProvider');
+  }
+  return ctx;
+}
+
+export function usePlayerProgress(): PlayerProgressContextValue {
+  const ctx = useContext(PlayerProgressContext);
+  if (!ctx) {
+    throw new Error('usePlayerProgress must be used inside GlobalPlayerProvider');
   }
   return ctx;
 }

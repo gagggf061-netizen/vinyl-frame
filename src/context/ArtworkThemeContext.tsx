@@ -23,6 +23,7 @@ export interface ArtworkBackdropLayer {
   key: string;
   songId: string;
   artUrl: string | undefined;
+  blurredArtUrl: string | undefined;
   theme: ArtworkThemeTokens;
 }
 
@@ -84,6 +85,51 @@ interface ExtractedPalette {
   dominant: RgbColor;
   accent: RgbColor;
   luminance: number;
+  blurredArtUrl?: string;
+}
+
+/**
+ * Produces a tiny pre-blurred image (48x48 -> 24x24 -> 16x16 -> 48x48) once per
+ * song change so the fixed backdrop scales up smoothly via GPU without running
+ * an expensive live 58px CSS blur filter on every frame across all browsers.
+ */
+function createPreblurredDataUrl(img: HTMLImageElement): string | undefined {
+  try {
+    const c1 = document.createElement('canvas');
+    c1.width = 48;
+    c1.height = 48;
+    const ctx1 = c1.getContext('2d');
+    if (!ctx1) return undefined;
+    ctx1.imageSmoothingEnabled = true;
+    ctx1.imageSmoothingQuality = 'high';
+    ctx1.drawImage(img, 0, 0, 48, 48);
+
+    const c2 = document.createElement('canvas');
+    c2.width = 18;
+    c2.height = 18;
+    const ctx2 = c2.getContext('2d');
+    if (!ctx2) return undefined;
+    ctx2.imageSmoothingEnabled = true;
+    ctx2.imageSmoothingQuality = 'high';
+    ctx2.drawImage(c1, 0, 0, 18, 18);
+
+    const out = document.createElement('canvas');
+    out.width = 64;
+    out.height = 64;
+    const outCtx = out.getContext('2d');
+    if (!outCtx) return undefined;
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.imageSmoothingQuality = 'high';
+    // Mild saturation boost baked in once so CSS filter is completely omitted
+    if ('filter' in outCtx) {
+      outCtx.filter = 'blur(3.2px) saturate(1.32)';
+    }
+    outCtx.drawImage(c2, -6, -6, 76, 76);
+
+    return out.toDataURL('image/jpeg', 0.72);
+  } catch {
+    return undefined;
+  }
 }
 
 function extractPaletteFromImage(img: HTMLImageElement): ExtractedPalette | null {
@@ -174,7 +220,8 @@ function extractPaletteFromImage(img: HTMLImageElement): ExtractedPalette | null
       );
     }
 
-    return { dominant, accent, luminance };
+    const blurredArtUrl = createPreblurredDataUrl(img);
+    return { dominant, accent, luminance, blurredArtUrl };
   } catch {
     return null;
   }
@@ -215,9 +262,9 @@ function buildThemeTokens(
           '--ink': '#141413',
           '--ink-soft': 'rgba(20, 20, 19, 0.78)',
           '--ink-muted': 'rgba(20, 20, 19, 0.60)',
-          '--glass': 'rgba(255, 255, 255, 0.46)',
-          '--glass-hover': 'rgba(255, 255, 255, 0.62)',
-          '--glass-strong': 'rgba(255, 255, 255, 0.72)',
+          '--glass': 'rgba(255, 255, 255, 0.62)',
+          '--glass-hover': 'rgba(255, 255, 255, 0.74)',
+          '--glass-strong': 'rgba(255, 255, 255, 0.84)',
           '--glass-border': 'rgba(20, 20, 19, 0.14)',
           '--glass-border-strong': 'rgba(20, 20, 19, 0.78)',
           '--divider': 'rgba(20, 20, 19, 0.13)',
@@ -231,25 +278,25 @@ function buildThemeTokens(
           '--btn-secondary-text': '#F7F5F2',
           '--btn-active-bg': '#141413',
           '--btn-active-text': '#F7F5F2',
-          '--mini-player-bg': 'rgba(255, 255, 255, 0.82)',
+          '--mini-player-bg': 'rgba(252, 250, 247, 0.94)',
           '--mini-player-border': 'rgba(20, 20, 19, 0.12)',
           '--star-filled': '#C88719',
           '--star-empty': 'rgba(20, 20, 19, 0.22)',
           '--progress-track': 'rgba(20, 20, 19, 0.18)',
           '--progress-fill': '#141413',
-          '--card-shadow': '0 12px 32px rgba(20, 20, 19, 0.08)',
+          '--card-shadow': '0 10px 26px rgba(20, 20, 19, 0.08)',
           '--media-tint': 'rgba(20, 20, 19, 0.07)',
-          '--menu-bg': 'rgba(250, 248, 244, 0.90)',
+          '--menu-bg': 'rgba(250, 248, 244, 0.96)',
         }
       : {
           '--page-bg': pageBg,
           '--ink': '#F7F5F2',
           '--ink-soft': 'rgba(247, 245, 242, 0.82)',
           '--ink-muted': 'rgba(247, 245, 242, 0.62)',
-          '--glass': 'rgba(255, 255, 255, 0.10)',
-          '--glass-hover': 'rgba(255, 255, 255, 0.16)',
-          '--glass-strong': 'rgba(255, 255, 255, 0.20)',
-          '--glass-border': 'rgba(255, 255, 255, 0.18)',
+          '--glass': 'rgba(255, 255, 255, 0.14)',
+          '--glass-hover': 'rgba(255, 255, 255, 0.20)',
+          '--glass-strong': 'rgba(255, 255, 255, 0.24)',
+          '--glass-border': 'rgba(255, 255, 255, 0.19)',
           '--glass-border-strong': 'rgba(255, 255, 255, 0.78)',
           '--divider': 'rgba(255, 255, 255, 0.15)',
           '--accent-price': '#FFB09C',
@@ -257,20 +304,20 @@ function buildThemeTokens(
           '--accent-soft-text': '#FFD0C4',
           '--chip-bg': 'rgba(255, 255, 255, 0.14)',
           '--chip-text': 'rgba(247, 245, 242, 0.90)',
-          '--btn-secondary-bg': 'rgba(255, 255, 255, 0.92)',
+          '--btn-secondary-bg': 'rgba(255, 255, 255, 0.94)',
           '--btn-secondary-hover': '#FFFFFF',
           '--btn-secondary-text': '#141413',
-          '--btn-active-bg': 'rgba(255, 255, 255, 0.92)',
+          '--btn-active-bg': 'rgba(255, 255, 255, 0.94)',
           '--btn-active-text': '#141413',
-          '--mini-player-bg': 'rgba(20, 22, 28, 0.78)',
+          '--mini-player-bg': 'rgba(20, 22, 28, 0.92)',
           '--mini-player-border': 'rgba(255, 255, 255, 0.16)',
           '--star-filled': '#F6C256',
           '--star-empty': 'rgba(255, 255, 255, 0.26)',
           '--progress-track': 'rgba(255, 255, 255, 0.24)',
           '--progress-fill': '#F7F5F2',
-          '--card-shadow': '0 14px 36px rgba(0, 0, 0, 0.28)',
+          '--card-shadow': '0 10px 26px rgba(0, 0, 0, 0.24)',
           '--media-tint': 'rgba(255, 255, 255, 0.08)',
-          '--menu-bg': 'rgba(18, 20, 26, 0.88)',
+          '--menu-bg': 'rgba(18, 20, 26, 0.96)',
         }
   ) as React.CSSProperties;
 
@@ -315,6 +362,7 @@ export function ArtworkThemeProvider({ children }: { children: React.ReactNode }
       key: `${currentSong.id}-0`,
       songId: currentSong.id,
       artUrl: currentArtworkUrl,
+      blurredArtUrl: undefined,
       theme,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -333,15 +381,23 @@ export function ArtworkThemeProvider({ children }: { children: React.ReactNode }
       currentSong.sleeveAccent
     );
 
-    const commitLayer = (nextTheme: ArtworkThemeTokens, resolvedArtUrl: string | undefined) => {
+    const commitLayer = (
+      nextTheme: ArtworkThemeTokens,
+      resolvedArtUrl: string | undefined,
+      blurredArtUrl?: string
+    ) => {
       if (cancelled) return;
       transitionSeqRef.current += 1;
       const nextKey = `${targetSongId}-${transitionSeqRef.current}`;
 
       setActiveLayer((prev) => {
         if (prev.songId === targetSongId && prev.artUrl === resolvedArtUrl) {
-          // Same song artwork updated with freshly sampled palette — update smoothly in place
-          return { ...prev, theme: nextTheme };
+          // Same song artwork updated with freshly sampled palette / pre-blurred image
+          return {
+            ...prev,
+            blurredArtUrl: blurredArtUrl ?? prev.blurredArtUrl,
+            theme: nextTheme,
+          };
         }
         setPreviousLayer(prev);
         if (fadeTimerRef.current !== null) {
@@ -355,13 +411,14 @@ export function ArtworkThemeProvider({ children }: { children: React.ReactNode }
           key: nextKey,
           songId: targetSongId,
           artUrl: resolvedArtUrl,
+          blurredArtUrl,
           theme: nextTheme,
         };
       });
     };
 
     if (!targetArtUrl || typeof Image === 'undefined') {
-      commitLayer(fallbackTheme, undefined);
+      commitLayer(fallbackTheme, undefined, undefined);
       return () => {
         cancelled = true;
       };
@@ -371,7 +428,8 @@ export function ArtworkThemeProvider({ children }: { children: React.ReactNode }
     if (cached) {
       commitLayer(
         buildThemeTokens(targetSongId, cached.dominant, cached.accent, cached.luminance),
-        targetArtUrl
+        targetArtUrl,
+        cached.blurredArtUrl
       );
       return () => {
         cancelled = true;
@@ -386,10 +444,11 @@ export function ArtworkThemeProvider({ children }: { children: React.ReactNode }
         sampleCacheRef.current.set(targetArtUrl, palette);
         commitLayer(
           buildThemeTokens(targetSongId, palette.dominant, palette.accent, palette.luminance),
-          artOk ? targetArtUrl : undefined
+          artOk ? targetArtUrl : undefined,
+          palette.blurredArtUrl
         );
       } else {
-        commitLayer(fallbackTheme, artOk ? targetArtUrl : undefined);
+        commitLayer(fallbackTheme, artOk ? targetArtUrl : undefined, undefined);
       }
     };
 

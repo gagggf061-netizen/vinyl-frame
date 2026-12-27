@@ -257,7 +257,7 @@ export function VinylLabelEditorModal({
                   src={labelUrl}
                   alt="Пянзны төв зураг"
                   draggable={false}
-                  className="w-full h-full object-cover block select-none pointer-events-none will-change-transform"
+                  className="w-full h-full object-cover block select-none pointer-events-none"
                   style={{
                     transform: `translate(${offsetX}%, ${offsetY}%) scale(${zoom})`,
                     transformOrigin: 'center center',

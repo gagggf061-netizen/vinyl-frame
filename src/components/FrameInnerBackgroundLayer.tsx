@@ -82,7 +82,7 @@ export function FrameInnerBackgroundLayer({
             alt=""
             draggable={false}
             style={getCustomBackingTransformStyle(background)}
-            className="w-full h-full object-cover block will-change-transform"
+            className="w-full h-full object-cover block"
           />
         ) : (
           <div className="w-full h-full" style={getFrameBackgroundStyle(background)} />

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Eye, EyeOff, ImagePlus, Play, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useGlobalPlayer } from '../context/GlobalPlayerContext';
+import { useIsInViewport } from '../hooks/useIsInViewport';
 import { buildWaveform, FRAME_PRODUCTS, UNIFIED_FRAME_OUTER_CLASS } from '../data/catalog';
 import {
   CATALOG_TOTAL_COUNT,
@@ -107,7 +108,7 @@ function isSameSong(a: Song | null | undefined, b: Song): boolean {
   return false;
 }
 
-function RoundSongDisc({
+const RoundSongDisc = React.memo(function RoundSongDisc({
   song,
   artworkUrl,
   sizeClass = 'w-full aspect-square',
@@ -128,12 +129,12 @@ function RoundSongDisc({
 
   return (
     <div
-      className={`relative rounded-full aspect-square shrink-0 overflow-hidden flex items-center justify-center transition-all duration-200 select-none ${sizeClass} ${
+      className={`relative rounded-full aspect-square shrink-0 overflow-hidden flex items-center justify-center transition-shadow duration-200 select-none ${sizeClass} ${
         selected
-          ? 'ring-3 ring-[#912822] shadow-[0_0_0_3px_rgba(145,40,34,0.18),0_10px_22px_rgba(20,20,19,0.2)]'
+          ? 'ring-3 ring-[#912822] shadow-[0_0_0_3px_rgba(145,40,34,0.18)]'
           : active
-            ? 'ring-2 ring-[#D99B3D] shadow-[0_0_0_3px_rgba(217,155,61,0.22),0_10px_22px_rgba(20,20,19,0.18)]'
-            : 'ring-1 ring-black/15 shadow-[0_8px_20px_rgba(20,20,19,0.16)]'
+            ? 'ring-2 ring-[#D99B3D] shadow-[0_0_0_3px_rgba(217,155,61,0.22)]'
+            : 'ring-1 ring-black/15'
       }`}
       style={{
         background:
@@ -198,7 +199,7 @@ function RoundSongDisc({
       )}
     </div>
   );
-}
+});
 
 export function SongPickerWindow({
   selectedFrame,
@@ -235,6 +236,8 @@ export function SongPickerWindow({
 
   const mp3InputRef = useRef<HTMLInputElement | null>(null);
   const frameSectionRef = useRef<HTMLElement | null>(null);
+  const isFrameVisible = useIsInViewport(frameSectionRef);
+  const animateFrameVisuals = isPlayingNow && isFrameVisible;
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
   const bigDiscElRef = useRef<HTMLDivElement | null>(null);
   const slotElsRef = useRef<Array<HTMLDivElement | null>>([]);
@@ -259,7 +262,7 @@ export function SongPickerWindow({
   const resolveArtwork = (song: Song): string | undefined => {
     if (song.customLabelUrl) return song.customLabelUrl;
     if (song.source === 'mp3') return song.artworkUrl || uploadedCoverUrl || undefined;
-    return resolveSharedArtwork(song);
+    return resolveSharedArtwork(song, 'small');
   };
 
   assignmentsRef.current = assignments;
@@ -830,6 +833,12 @@ export function SongPickerWindow({
   };
 
   const bigDiscArt = playingSong ? resolveArtwork(playingSong) : undefined;
+  const bigDiscLargeArt = playingSong
+    ? playingSong.customLabelUrl ||
+      (playingSong.source === 'mp3'
+        ? playingSong.artworkUrl || uploadedCoverUrl || undefined
+        : resolveSharedArtwork(playingSong, 'large'))
+    : undefined;
 
   return (
     <div
@@ -869,8 +878,8 @@ export function SongPickerWindow({
 
       {/* Glass Top Bar seamlessly over the same continuous artwork backdrop */}
       <header
-        style={{ backgroundColor: 'var(--glass)' }}
-        className="sticky top-0 z-30 w-full backdrop-blur-xl border-b border-[var(--divider)] transition-colors duration-700"
+        style={{ backgroundColor: 'var(--glass-strong)' }}
+        className="sticky top-0 z-30 w-full sm:backdrop-blur-sm border-b border-[var(--divider)] transition-colors duration-700"
       >
         <div className="max-w-[780px] mx-auto px-4 sm:px-6 h-13 flex items-center justify-between gap-2.5">
           <button
@@ -881,7 +890,7 @@ export function SongPickerWindow({
               backgroundColor: 'var(--glass-strong)',
               borderColor: 'var(--glass-border)',
             }}
-            className="h-9 w-9 rounded-full border text-[var(--ink)] hover:opacity-85 flex items-center justify-center transition-all cursor-pointer shrink-0"
+            className="h-9 w-9 rounded-full border text-[var(--ink)] hover:opacity-85 flex items-center justify-center transition-opacity cursor-pointer shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -921,13 +930,14 @@ export function SongPickerWindow({
         {/* 1) LARGE REAL FRAME PHOTO WITH BACKLIGHT GLOW, CLEAN VIEW, & TAP-TO-REMOVE DISCS (NO × BADGES) */}
         <section ref={frameSectionRef} className="space-y-2.5 scroll-mt-16">
           <div className="relative w-full mx-auto">
-            {/* Warm backlight glow while playing */}
+            {/* Warm backlight glow while playing (pauses visually when offscreen) */}
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute -inset-3 sm:-inset-5 rounded-3xl transition-opacity duration-500 will-change-[opacity] ${
+              className={`pointer-events-none absolute -inset-3 sm:-inset-5 rounded-3xl transition-opacity duration-500 ${
                 isPlayingNow ? 'opacity-100 animate-backlight-pulse' : 'opacity-0'
               }`}
               style={{
+                animationPlayState: animateFrameVisuals ? 'running' : 'paused',
                 background:
                   'radial-gradient(ellipse at 50% 50%, rgba(255,198,104,0.92) 0%, rgba(255,154,56,0.52) 48%, rgba(255,138,40,0.16) 70%, rgba(255,138,40,0) 86%)',
               }}
@@ -940,11 +950,11 @@ export function SongPickerWindow({
               cleanView={cleanView}
               className={`z-10 ${UNIFIED_FRAME_OUTER_CLASS} select-none transition-shadow duration-500 ${
                 isPlayingNow
-                  ? 'shadow-[0_0_28px_rgba(255,180,76,0.72),0_18px_46px_rgba(0,0,0,0.28)]'
-                  : 'shadow-[0_18px_42px_rgba(0,0,0,0.2)]'
+                  ? 'shadow-[0_0_20px_rgba(255,180,76,0.58),0_12px_28px_rgba(0,0,0,0.26)] sm:shadow-[0_0_28px_rgba(255,180,76,0.72),0_18px_46px_rgba(0,0,0,0.28)]'
+                  : 'shadow-[0_10px_24px_rgba(0,0,0,0.18)] sm:shadow-[0_18px_42px_rgba(0,0,0,0.2)]'
               } ${activeDrag || placingSong ? 'ring-2 ring-[#912822]/55' : ''}`}
             >
-              {/* Big spinning vinyl disc (always visible and spins honestly while playing) */}
+              {/* Big spinning vinyl disc (always visible; visual spin pauses when offscreen) */}
               <div
                 ref={bigDiscElRef}
                 style={{
@@ -957,8 +967,8 @@ export function SongPickerWindow({
                 }`}
               >
                 <VinylDiscPreview
-                  labelImageUrl={bigDiscArt}
-                  isPlaying={isPlayingNow}
+                  labelImageUrl={bigDiscLargeArt || bigDiscArt}
+                  isPlaying={animateFrameVisuals}
                   sizeClass="w-full h-full"
                 />
               </div>
@@ -1053,7 +1063,7 @@ export function SongPickerWindow({
                 borderColor: 'var(--glass-border-strong)',
                 boxShadow: 'var(--card-shadow)',
               }}
-              className="rounded-2xl border backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
+              className="rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
             >
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink)] min-w-0 flex-1">
                 “{assignments[pendingRemoveSlot]!.title}” дууг жаазнаас устгах уу?
@@ -1086,7 +1096,7 @@ export function SongPickerWindow({
                 borderColor: 'var(--glass-border)',
                 color: 'var(--accent-soft-text)',
               }}
-              className="rounded-2xl border backdrop-blur-md px-3.5 py-2 text-center text-xs sm:text-sm font-bold"
+              className="rounded-2xl border px-3.5 py-2 text-center text-xs sm:text-sm font-bold"
             >
               “{placingSong.title}” — гэрэлтсэн хоосон диск дээр дарж байрлуулна уу
             </div>
@@ -1105,7 +1115,7 @@ export function SongPickerWindow({
               borderColor: 'var(--glass-border)',
               boxShadow: 'var(--card-shadow)',
             }}
-            className="rounded-2xl border backdrop-blur-md p-3 sm:p-3.5 flex flex-col gap-3 transition-colors duration-700"
+            className="rounded-2xl border p-3 sm:p-3.5 flex flex-col gap-3 transition-colors duration-700"
           >
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
               <div className="flex items-center gap-2">
@@ -1196,7 +1206,7 @@ export function SongPickerWindow({
                 backgroundColor: 'var(--glass)',
                 borderColor: 'var(--glass-border)',
               }}
-              className="flex-1 min-w-0 h-11 rounded-full border backdrop-blur-md px-3.5 flex items-center gap-2 focus-within:border-[var(--glass-border-strong)] transition-colors"
+              className="flex-1 min-w-0 h-11 rounded-full border px-3.5 flex items-center gap-2 focus-within:border-[var(--glass-border-strong)] transition-colors"
             >
               <Search className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
               <input
@@ -1252,7 +1262,7 @@ export function SongPickerWindow({
 
           {/* Genre quick-filter chips */}
           {!normalizedQuery && genreGroups.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar touch-pan-x">
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar scroll-row-x touch-pan-x">
               {['Бүгд', ...genreGroups.map((g) => g.genre)].map((label) => {
                 const active = activeGenre === label;
                 return (
@@ -1273,7 +1283,7 @@ export function SongPickerWindow({
                             color: 'var(--ink-soft)',
                           }
                     }
-                    className="shrink-0 rounded-full border backdrop-blur-md px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all cursor-pointer hover:opacity-92"
+                    className="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer hover:opacity-92"
                   >
                     {label}
                   </button>
@@ -1295,7 +1305,7 @@ export function SongPickerWindow({
               </span>
             </div>
 
-            <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar touch-pan-x">
+            <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar scroll-row-x touch-pan-x">
               {filteredMp3s.map((song) => {
                 const isActive = isSameSong(playingSong, song);
                 const assigned = isSongAssigned(song);
@@ -1310,8 +1320,9 @@ export function SongPickerWindow({
                           ? 'var(--glass-border-strong)'
                           : 'var(--glass-border)',
                       boxShadow: 'var(--card-shadow)',
+                      contain: 'layout style',
                     }}
-                    className="snap-start shrink-0 w-[124px] sm:w-[138px] rounded-2xl border backdrop-blur-md p-2.5 flex flex-col items-center gap-2 text-center transition-all duration-500"
+                    className="snap-start shrink-0 w-[124px] sm:w-[138px] rounded-2xl border p-2.5 flex flex-col items-center gap-2 text-center transition-colors duration-500"
                   >
                     <div className="relative flex items-center justify-center">
                       <div
@@ -1412,7 +1423,7 @@ export function SongPickerWindow({
               backgroundColor: 'var(--glass)',
               borderColor: 'var(--glass-border)',
             }}
-            className="rounded-2xl border backdrop-blur-md p-6 text-center space-y-1.5"
+            className="rounded-2xl border p-6 text-center space-y-1.5"
           >
             <p className="text-sm font-bold text-[var(--ink)]">“{searchQuery}” олдсонгүй</p>
             <button
@@ -1440,7 +1451,7 @@ export function SongPickerWindow({
                   </span>
                 </div>
 
-                <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar touch-pan-x">
+                <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar scroll-row-x touch-pan-x">
                   {group.songs.map((song) => {
                     const isActive = isSameSong(playingSong, song);
                     const assigned = isSongAssigned(song);
@@ -1455,8 +1466,9 @@ export function SongPickerWindow({
                               ? 'var(--glass-border-strong)'
                               : 'var(--glass-border)',
                           boxShadow: 'var(--card-shadow)',
+                          contain: 'layout style',
                         }}
-                        className={`snap-start shrink-0 w-[118px] sm:w-[134px] rounded-2xl border backdrop-blur-md p-2.5 flex flex-col items-center gap-2 text-center transition-all duration-500 ${
+                        className={`snap-start shrink-0 w-[118px] sm:w-[134px] rounded-2xl border p-2.5 flex flex-col items-center gap-2 text-center transition-colors duration-500 ${
                           placingSong?.id === song.id ? 'ring-2 ring-[#912822]/45' : ''
                         }`}
                       >

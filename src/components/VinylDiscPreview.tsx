@@ -68,7 +68,7 @@ export function VinylDiscPreview({
                   src={labelImageUrl}
                   alt=""
                   draggable={false}
-                  className="w-full h-full object-cover block select-none pointer-events-none will-change-transform"
+                  className="w-full h-full object-cover block select-none pointer-events-none"
                   style={{
                     transform: `translate(${labelOffsetX}%, ${labelOffsetY}%) scale(${labelZoom})`,
                     transformOrigin: 'center center',

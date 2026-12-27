@@ -1,10 +1,12 @@
+import React from 'react';
 import { motion } from 'framer-motion';
 import { Disc3, GripVertical, Smartphone } from 'lucide-react';
 
-export function HowItWorksSection() {
+export const HowItWorksSection = React.memo(function HowItWorksSection() {
   return (
     <section
       id="how-it-works"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '0 260px' }}
       className="w-full bg-transparent text-[var(--ink)] py-12 sm:py-20 transition-colors duration-700"
     >
       <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -70,4 +72,4 @@ export function HowItWorksSection() {
       </div>
     </section>
   );
-}
+});

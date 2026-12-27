@@ -231,7 +231,7 @@ export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroun
         borderColor: 'var(--glass-border)',
         boxShadow: 'var(--card-shadow)',
       }}
-      className="w-full rounded-2xl border backdrop-blur-md overflow-hidden transition-colors duration-700"
+      className="w-full rounded-2xl border overflow-hidden transition-colors duration-700"
     >
       <input
         ref={fileInputRef}
@@ -246,7 +246,7 @@ export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroun
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:brightness-[1.04] transition-all cursor-pointer"
+        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:brightness-[1.04] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-3 min-w-0">
           <span
@@ -290,7 +290,7 @@ export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroun
                     backgroundColor: 'var(--btn-secondary-bg)',
                     color: 'var(--btn-secondary-text)',
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full hover:opacity-92 px-5 py-3 text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full hover:opacity-92 px-5 py-3 text-sm font-semibold transition-opacity cursor-pointer whitespace-nowrap"
                 >
                   <ImagePlus className="h-4 w-4 shrink-0" />
                   <span>Өөрийн зураг оруулах</span>
@@ -333,7 +333,9 @@ export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroun
                       alt="Арын зураг тохируулах"
                       draggable={false}
                       style={getCustomBackingTransformStyle(value)}
-                      className="w-full h-full object-cover block pointer-events-none will-change-transform"
+                      className={`w-full h-full object-cover block pointer-events-none ${
+                        isEditingDrag ? 'will-change-transform' : ''
+                      }`}
                     />
                     <div
                       aria-hidden="true"
@@ -343,7 +345,7 @@ export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroun
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center"
                     >
-                      <span className="rounded-full bg-black/55 backdrop-blur-sm px-2.5 py-0.5 text-[10px] font-medium text-white/95">
+                      <span className="rounded-full bg-black/72 px-2.5 py-0.5 text-[10px] font-medium text-white/95">
                         {currentScale <= 1.01
                           ? 'Эхлээд томруулаад чирж байрлуулна уу'
                           : 'Чирж зөөнө · Хоёр хуруугаар томруулна'}
@@ -469,7 +471,7 @@ export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroun
                           backgroundColor: active ? 'var(--glass-strong)' : 'var(--media-tint)',
                           borderColor: active ? 'var(--glass-border-strong)' : 'var(--glass-border)',
                         }}
-                        className={`flex items-center sm:flex-col sm:items-stretch gap-2.5 sm:gap-1.5 rounded-xl border p-2 text-left transition-all cursor-pointer ${
+                        className={`flex items-center sm:flex-col sm:items-stretch gap-2.5 sm:gap-1.5 rounded-xl border p-2 text-left transition-colors cursor-pointer ${
                           active ? 'ring-1 ring-[#912822]' : 'hover:opacity-92'
                         }`}
                       >
