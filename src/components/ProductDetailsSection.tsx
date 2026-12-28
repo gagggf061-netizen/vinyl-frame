@@ -1,6 +1,13 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { FRAME_PRODUCTS } from '../data/catalog';
+import siteFreshR01 from '../assets/images/site_fresh_r01.jpg';
+import siteFreshR02 from '../assets/images/site_fresh_r02.jpg';
+import siteFreshR03 from '../assets/images/site_fresh_r03.jpg';
+import siteFreshR04 from '../assets/images/site_fresh_r04.jpg';
+import siteFreshR05 from '../assets/images/site_fresh_r05.jpg';
+import siteFreshR06 from '../assets/images/site_fresh_r06.jpg';
+import siteFreshR07 from '../assets/images/site_fresh_r07.jpg';
 
 interface FeatureCard {
   id: string;
@@ -33,8 +40,7 @@ const FEATURE_CARDS: FeatureCard[] = [
     description:
       'Жижиг диск бүрд өөр өөр дуу, дуртай цомгийн ковер эсвэл хувийн зургаа байрлуулж захиалгаар хийлгэнэ. Бэлэн бүтээгдэхүүн илгээгдэх ба хүссэнээр өөрчлөх боломжтой.',
     mediaType: 'image',
-    imageUrl: '/assets/aistudio/frame-blue-6discs-tight_45a59c6f.jpg',
-    imageClassName: 'object-[78%_50%] scale-[1.18] group-hover:scale-[1.23]',
+    imageUrl: siteFreshR01,
     alt: 'Өөрийн зураг болон дуу оноосон жижиг винил дискнүүдийн ойрын зураг',
   },
   {
@@ -45,7 +51,7 @@ const FEATURE_CARDS: FeatureCard[] = [
     description:
       'Гар утсаа жаазны жижиг дискэнд ойртуулахад л оноосон дуу тань шууд нээгдэж тоглоно. Нэмэлт апп суулгах шаардлагагүй.',
     mediaType: 'image',
-    imageUrl: '/src/assets/images/nfc_phone_tap_1798180990262.jpg',
+    imageUrl: siteFreshR02,
     alt: 'Ухаалаг утсаа NFC винил дискэнд хүргэн дуу тоглуулж буй байдал',
   },
   {
@@ -56,7 +62,7 @@ const FEATURE_CARDS: FeatureCard[] = [
     description:
       'Том винил пянз зөөлөн эргэлдэж, дулаан алтлаг арын гэрэл ханыг чимнэ. Зочны өрөө, унтлагын өрөө болон ширээний тавцанд оройн тав тухтай уур амьсгал бүрдүүлнэ.',
     mediaType: 'image',
-    imageUrl: '/src/assets/images/backlight_dark_room_1798180987357.jpg',
+    imageUrl: siteFreshR03,
     alt: 'Харанхуй өрөөнд дулаан арын гэрэлтэй асаж буй винил дууны жааз',
   },
   {
@@ -67,7 +73,7 @@ const FEATURE_CARDS: FeatureCard[] = [
     description:
       'USB-C кабелиар цэнэглээд залгуурт байнга залгалгүй тавиур, ширээний тавцан, хүссэн буландаа цэвэрхэн байрлуулах боломжтой.',
     mediaType: 'image',
-    imageUrl: '/src/assets/images/rechargeable_usb_frame_1798180990548.jpg',
+    imageUrl: siteFreshR04,
     alt: 'USB-C кабелиар цэнэглэж буй композит хавтан винил дууны жааз',
   },
   {
@@ -78,7 +84,7 @@ const FEATURE_CARDS: FeatureCard[] = [
     description:
       'Утастайгаа Bluetooth-ээр холбож хөгжмөө жаазнаас шууд тоглуулна. 9, 12, 16 дисктэй загварууд дээр Bluetooth сонголттой гарна.',
     mediaType: 'image',
-    imageUrl: '/src/assets/images/bluetooth_speaker_frame_1798180991870.jpg',
+    imageUrl: siteFreshR05,
     alt: 'Зочны өрөөний тавиур дээрх Bluetooth винил дууны жааз',
   },
   {
@@ -89,7 +95,7 @@ const FEATURE_CARDS: FeatureCard[] = [
     description:
       'Дискээ сонгодог хар ховилтой винил пянз эсвэл гэрэл зөөлөн нэвтрүүлдэг өнгөлөг градиент акрил дискний загвараар өрөөнийхөө хэв маягт тохируулан сонгоно.',
     mediaType: 'image',
-    imageUrl: '/src/assets/images/vinyl_vs_acrylic_1798180993330.jpg',
+    imageUrl: siteFreshR06,
     alt: 'Хар винил болон градиент акрил дискний хоёр загварын харьцуулсан зураг',
   },
   {
@@ -110,8 +116,8 @@ const FEATURE_CARDS: FeatureCard[] = [
     description:
       'Хосуудын тэмдэглэлт өдөр, дотнын найз, багш болон гэр бүлийнхэндээ дурсамжтай дуутай хамт өгөх хамгийн үнэ цэнтэй бэлэг. Зочны, унтлагын болон хүүхдийн өрөөнд тохиромжтой.',
     mediaType: 'image',
-    imageUrl: '/src/assets/images/gift_scene_frame_1798180993830.jpg',
-    alt: 'Туузтай бэлгийн хайрцагны хажууд байрлуулсан винил дууны жааз',
+    imageUrl: siteFreshR07,
+    alt: 'Дулаан гэрэлтэй, том пянз болон 6 жижиг дисктэй бэлгийн жаазны урд өнцгөөс авсан зураг',
   },
 ];
 
