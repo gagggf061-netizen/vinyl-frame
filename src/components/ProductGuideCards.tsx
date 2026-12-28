@@ -1,12 +1,12 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import guidePowerBack from '../assets/images/guide_ref_power_back_1798457539442.jpg';
-import guidePlayDisc from '../assets/images/guide_ref_play_disc_1798457540433.jpg';
-import guideVolumeBack from '../assets/images/guide_ref_volume_back_1798457542139.jpg';
-import guideUsbComputer from '../assets/images/guide_ref_usb_computer_1798457542138.jpg';
-import guideUsbcCharge from '../assets/images/guide_ref_usbc_charge_1798457543179.jpg';
-import guideCustomGift from '../assets/images/guide_ref_custom_gift_1798457546178.jpg';
-import guideNotesCloseup from '../assets/images/guide_ref_notes_closeup_1798457745917.jpg';
+import guidePowerBack from '../assets/images/guide_real_power_back.jpg';
+import guidePlayDisc from '../assets/images/guide_real_play_disc_1798458345132.jpg';
+import guideVolumeBack from '../assets/images/guide_real_volume_back.jpg';
+import guideUsbComputer from '../assets/images/guide_real_usb_mp3_1798458353042.jpg';
+import guideUsbcCharge from '../assets/images/guide_real_usbc_port.jpg';
+import guideCustomGift from '../assets/images/guide_real_custom_gift_1798458360167.jpg';
+import guideNotesDiscs from '../assets/images/guide_real_notes_discs.jpg';
 
 interface GuideCardItem {
   num: string;
@@ -24,14 +24,14 @@ const GUIDE_CARDS: GuideCardItem[] = [
     num: '01',
     label: 'Асаах / Унтраах',
     title: 'Ар талын товчоор 3 секунд дарж асаана',
-    body: 'Хар өнгийн композит арын хавтан дээр тулгуур, асаах товч болон цэнэглэх оролт байрлана. Асаах товчийг 3 секунд орчим удаан дарж асаах буюу унтраана.',
+    body: 'Шаргал бор өнгийн композит арын хавтан дээр тулгуур, асаах товч болон цэнэглэх оролт байрлана. Асаах товчийг 3 секунд орчим удаан дарж асаах буюу унтраана.',
     points: [
       'Тогтвортой эвхэгддэг арын тулгууртай',
       '3 секунд удаан дарж асааж, унтраана',
       'Цэнэглэх оролт ар талд, товчны хажууд байрлана',
     ],
     image: guidePowerBack,
-    imageAlt: 'Тэгш өнцөгт хар композит жаазны ар тал, тулгуур, асаах товч ба цэнэглэх оролт',
+    imageAlt: 'Жаазны бодит шаргал бор композит арын хавтан, тулгуур, асаах товч ба цэнэглэх оролт',
   },
   {
     num: '02',
@@ -50,14 +50,14 @@ const GUIDE_CARDS: GuideCardItem[] = [
     num: '03',
     label: 'Дууны хэмжээ',
     title: 'Арын дууны товчлуураар хялбар тохируулна',
-    body: 'Жаазны хар өнгийн композит арын хавтан дээр, тулгуурын хажууд байрлах дууны товчлуураар дууны хэмжээгээ өрөөний уур амьсгалд тохируулна.',
+    body: 'Жаазны шаргал бор өнгийн композит арын хавтан дээр, тулгуурын хажууд байрлах дууны товчлуураар дууны хэмжээгээ өрөөний уур амьсгалд тохируулна.',
     points: [
       'Ар талын тулгуурын хажууд байрлана',
       'Урд хэсгийн цэвэрхэн төрхийг эвдэхгүй',
       'Гар хүрэхэд хялбар, товч тохируулгатай',
     ],
     image: guideVolumeBack,
-    imageAlt: 'Тэгш өнцөгт хар композит жаазны ар талын дууны хэмжээ тохируулах товчлуур',
+    imageAlt: 'Жаазны шаргал бор композит арын хавтан, тулгуур, удирдлагын товч ба цэнэглэх оролтын ойрын зураг',
   },
   {
     num: '04',
@@ -70,7 +70,7 @@ const GUIDE_CARDS: GuideCardItem[] = [
       'Хуучин MP3 дууг устгаж шинэ MP3 хуулна',
     ],
     image: guideUsbComputer,
-    imageAlt: 'Тэгш өнцөгт 6 дисктэй пянзан жаазыг USB-C дата кабелиар зөөврийн компьютерт холбосон байдал',
+    imageAlt: 'Дулаан гэрэлтэй бодит пянзны жаазны урд харагдах байдал',
   },
   {
     num: '05',
@@ -83,7 +83,7 @@ const GUIDE_CARDS: GuideCardItem[] = [
       'Гэрэл бүдгэрэх, дуу гацах нь цэнэг багассаны шинж',
     ],
     image: guideUsbcCharge,
-    imageAlt: 'Хар композит жаазны ар талын оролтод USB-C Type-C цэнэглэх кабель залгасан байдал',
+    imageAlt: 'Жаазны шаргал бор композит арын хавтан дээрх USB-C Type-C цэнэглэх оролтын ойрын зураг',
   },
   {
     num: '06',
@@ -96,7 +96,7 @@ const GUIDE_CARDS: GuideCardItem[] = [
       'Дулаан гэрлийн туузтай, бэлгэнд тохиромжтой олон загвар',
     ],
     image: guideCustomGift,
-    imageAlt: 'Дулаан гэрэлтэй, градиент акрил хэвлэлттэй 6 жижиг диск болон том пянзтай бэлгийн жааз',
+    imageAlt: 'Дулаан гэрэлтэй, градиент акрил хэвлэлттэй жижиг дискүүд ба том пянзтай бодит бэлгийн жааз',
   },
   {
     num: '07',
@@ -109,9 +109,9 @@ const GUIDE_CARDS: GuideCardItem[] = [
       'Илгээсэн зургийг тэр чигээр нь хэвлэдэг тул тамга (watermark) томорч харагдах магадлалтай',
       'Захиалгаар хийгддэг бүтээгдэхүүн',
     ],
-    image: guideNotesCloseup,
+    image: guideNotesDiscs,
     imageAlt:
-      'Тэгш өнцөгт 9 дисктэй хар композит жаазны арын дэвсгэр зураг дискнүүдээр дарагдах байдал ба соронзны жижиг сүүдэр цэгүүдийн ойрын зураг',
+      'Гялгар акрил хэвлэлттэй жижиг дискнүүд болон доорх бараан дугуй соронзон суурины ойрын зураг',
     legend: [
       '1–2-р эгнээний хоёр дахь зураг дискэнд дарагдана',
       'Соронзны жижиг сүүдэр цэг (согог биш)',
