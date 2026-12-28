@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { CUSTOMER_REVIEWS, CustomerReview, ReviewPhotoCrop } from '../data/reviews';
+import { ReviewLightbox } from './ReviewLightbox';
 
 const CARD_ASPECT = 4 / 3;
 
@@ -93,93 +94,133 @@ const ReviewPhotoSlot = React.memo(function ReviewPhotoSlot({
 }) {
   const [failed, setFailed] = useState(false);
 
-  if (failed) return null;
-
   return (
     <div
       style={{ backgroundColor: 'var(--media-tint)' }}
       className="relative w-full aspect-[4/3] overflow-hidden shrink-0"
     >
-      <img
-        src={src}
-        alt={alt}
-        width={crop ? crop.imgW : 480}
-        height={crop ? crop.imgH : 360}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onError={() => setFailed(true)}
-        style={crop ? getCroppedPhotoStyle(crop) : undefined}
-        className={
-          crop
-            ? 'object-cover object-center block select-none pointer-events-none'
-            : 'w-full h-full object-cover object-center block select-none pointer-events-none'
-        }
-      />
+      {!failed ? (
+        <img
+          src={src}
+          alt={alt}
+          width={crop ? crop.imgW : 480}
+          height={crop ? crop.imgH : 360}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailed(true)}
+          style={crop ? getCroppedPhotoStyle(crop) : undefined}
+          className={
+            crop
+              ? 'object-cover object-center block select-none pointer-events-none transition-transform duration-300 group-hover:scale-[1.03]'
+              : 'w-full h-full object-cover object-center block select-none pointer-events-none transition-transform duration-300 group-hover:scale-[1.03]'
+          }
+        />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[var(--ink-muted)]">
+          Зураггүй
+        </div>
+      )}
     </div>
   );
 });
 
-const ReviewCard = React.memo(function ReviewCard({ review }: { review: CustomerReview }) {
+const ReviewCard = React.memo(function ReviewCard({
+  review,
+  index,
+  onOpen,
+  registerRef,
+}: {
+  review: CustomerReview;
+  index: number;
+  onOpen: (idx: number) => void;
+  registerRef: (idx: number, el: HTMLButtonElement | null) => void;
+}) {
   return (
-    <article
-      style={{
-        backgroundColor: 'var(--glass)',
-        borderColor: 'var(--glass-border)',
-        boxShadow: 'var(--card-shadow)',
-        contain: 'layout style',
-      }}
-      className="snap-start shrink-0 w-[82vw] max-w-[330px] sm:w-[320px] rounded-2xl border overflow-hidden flex flex-col transition-colors duration-700"
-    >
-      {review.photo ? (
+    <div className="snap-start shrink-0 w-[82vw] max-w-[330px] sm:w-[320px] flex">
+      <button
+        ref={(el) => registerRef(index, el)}
+        type="button"
+        onClick={() => onOpen(index)}
+        aria-label={`${review.name} сэтгэгдлийн зургийг томруулж үзэх`}
+        style={{
+          backgroundColor: 'var(--glass)',
+          borderColor: 'var(--glass-border)',
+          boxShadow: 'var(--card-shadow)',
+          contain: 'layout style',
+        }}
+        className="group w-full h-full rounded-2xl border overflow-hidden flex flex-col text-left cursor-pointer transition-colors duration-500 hover:border-[var(--glass-border-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/50 active:scale-[0.99]"
+      >
         <ReviewPhotoSlot
           src={review.photo}
           alt={review.photoAlt || `${review.name} хэрэглэгчийн зураг`}
           crop={review.photoCrop}
         />
-      ) : null}
 
-      {/* Card Body: Initial badge + Name + Stars + Comment */}
-      <div className="p-4 flex-1 flex flex-col gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <ReviewerInitialBadge name={review.name} />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[var(--ink)] truncate leading-tight transition-colors duration-700">
-              {review.name}
-            </p>
-            <div className="flex items-center gap-1.5 mt-1">
-              <span
-                className="inline-flex items-center gap-0.5"
-                aria-label={`${review.rating} од`}
-              >
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star
-                    key={i}
-                    className={`h-3.5 w-3.5 ${
-                      i < review.rating
-                        ? 'fill-current text-[var(--star-filled)]'
-                        : 'text-[var(--star-empty)]'
-                    }`}
-                  />
-                ))}
-              </span>
-              <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate transition-colors duration-700">
-                {review.dateLabel}
-              </span>
+        {/* Card Body: Initial badge + Name + Stars + Comment */}
+        <div className="p-4 flex-1 flex flex-col gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <ReviewerInitialBadge name={review.name} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-[var(--ink)] truncate leading-tight transition-colors duration-700">
+                {review.name}
+              </p>
+              <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                <span
+                  className="inline-flex items-center gap-0.5 shrink-0"
+                  aria-label={`${review.rating} од`}
+                >
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star
+                      key={i}
+                      className={`h-3.5 w-3.5 ${
+                        i < review.rating
+                          ? 'fill-current text-[var(--star-filled)]'
+                          : 'text-[var(--star-empty)]'
+                      }`}
+                    />
+                  ))}
+                </span>
+                <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate transition-colors duration-700">
+                  {review.dateLabel}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <p className="text-[13.5px] leading-relaxed text-[var(--ink-soft)] transition-colors duration-700">
-          {review.comment}
-        </p>
-      </div>
-    </article>
+          <p className="flex-1 text-[13.5px] leading-relaxed text-[var(--ink-soft)] break-words transition-colors duration-700">
+            {review.comment}
+          </p>
+        </div>
+      </button>
+    </div>
   );
 });
 
 export const ReviewsSection = React.memo(function ReviewsSection() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const lastOpenedIndexRef = useRef<number | null>(null);
+
+  const registerCardRef = useCallback((idx: number, el: HTMLButtonElement | null) => {
+    cardRefs.current[idx] = el;
+  }, []);
+
+  const handleOpenLightbox = useCallback((idx: number) => {
+    lastOpenedIndexRef.current = idx;
+    setLightboxIndex(idx);
+  }, []);
+
+  const handleCloseLightbox = useCallback(() => {
+    const returnIdx = lastOpenedIndexRef.current;
+    setLightboxIndex(null);
+    if (returnIdx !== null) {
+      window.setTimeout(() => {
+        cardRefs.current[returnIdx]?.focus({ preventScroll: true });
+      }, 0);
+    }
+  }, []);
 
   const averageRating = useMemo(() => {
     const sum = CUSTOMER_REVIEWS.reduce((acc, r) => acc + r.rating, 0);
@@ -196,7 +237,7 @@ export const ReviewsSection = React.memo(function ReviewsSection() {
     <section
       id="reviews"
       aria-labelledby="reviews-heading"
-      style={{ contentVisibility: 'auto', containIntrinsicSize: '0 440px' }}
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '0 460px' }}
       className="w-full bg-transparent text-[var(--ink)] py-10 sm:py-16 overflow-x-clip font-sans transition-colors duration-700"
     >
       <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -252,16 +293,31 @@ export const ReviewsSection = React.memo(function ReviewsSection() {
           </div>
         </div>
 
-        {/* Horizontal scroll-snap review cards row */}
+        {/* Equal-height horizontal scroll-snap review cards row */}
         <div
           ref={scrollRef}
-          className="flex gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll scroll-row-x scroll-smooth touch-pan-x"
+          className="flex items-stretch gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 custom-scroll scroll-row-x scroll-smooth touch-pan-x"
         >
-          {CUSTOMER_REVIEWS.map((review) => (
-            <ReviewCard key={review.id} review={review} />
+          {CUSTOMER_REVIEWS.map((review, idx) => (
+            <ReviewCard
+              key={review.id}
+              review={review}
+              index={idx}
+              onOpen={handleOpenLightbox}
+              registerRef={registerCardRef}
+            />
           ))}
         </div>
       </div>
+
+      {lightboxIndex !== null && (
+        <ReviewLightbox
+          reviews={CUSTOMER_REVIEWS}
+          currentIndex={lightboxIndex}
+          onChangeIndex={setLightboxIndex}
+          onClose={handleCloseLightbox}
+        />
+      )}
     </section>
   );
 });

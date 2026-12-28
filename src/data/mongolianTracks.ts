@@ -1,8 +1,22 @@
 import { useEffect, useState } from 'react';
 import { buildWaveform } from './catalog';
 import top100Data from './mongolianTop100.generated.json';
+import mongolianExpandedData from './mongolianExpanded.generated.json';
+import foreignHitsData from './foreignHits.generated.json';
 import youtubeData from './youtubeTracks.generated.json';
+import youtubeExpandedData from './youtubeExpanded.generated.json';
 import type { Song } from '../types';
+
+interface RawCatalogTrack {
+  rank: number;
+  trackId: string;
+  title: string;
+  artist: string;
+  durationSec: number;
+  genre: string;
+  artworkUrl: string;
+  artworkUrlLarge?: string;
+}
 
 interface YouTubeTrackMeta {
   youtubeId: string;
@@ -13,10 +27,10 @@ interface YouTubeTrackMeta {
   fallbackIds?: string[];
 }
 
-const youtubeBySpotifyId = youtubeData.tracksBySpotifyId as Record<
-  string,
-  YouTubeTrackMeta | undefined
->;
+const youtubeBySpotifyId: Record<string, YouTubeTrackMeta | undefined> = {
+  ...(youtubeData.tracksBySpotifyId as Record<string, YouTubeTrackMeta | undefined>),
+  ...(youtubeExpandedData.tracksBySpotifyId as Record<string, YouTubeTrackMeta | undefined>),
+};
 
 const OEMBED_CACHE_KEY = 'vinyl_frame_oembed_art_v1';
 const OEMBED_ENDPOINT = 'https://open.spotify.com/oembed';
@@ -32,26 +46,39 @@ const BLUE_PALETTES: ReadonlyArray<{ bg: string; accent: string; text: string }>
   { bg: '#155E75', accent: '#67E8F9', text: '#ECFEFF' },
 ];
 
-export const GENRE_ORDER = ['Хип-хоп', 'Инди / Акустик', 'Поп', 'Уянгын'] as const;
+export const FOREIGN_GENRE_LABEL = 'Гадаад хит';
+export const GENRE_ORDER = [
+  'Хип-хоп',
+  'Инди / Акустик',
+  'Поп',
+  'Уянгын',
+  FOREIGN_GENRE_LABEL,
+] as const;
 
 export const SPOTIFY_PLAYLIST_URL = top100Data.playlistUrl;
 export const SPOTIFY_PLAYLIST_NAME = top100Data.playlistName;
 
+const COMBINED_RAW_TRACKS: RawCatalogTrack[] = [
+  ...(top100Data.tracks as RawCatalogTrack[]),
+  ...(mongolianExpandedData.tracks as RawCatalogTrack[]),
+  ...(foreignHitsData.tracks as RawCatalogTrack[]),
+];
+
 /**
- * All verified tracks from Spotify playlist "Top 100 tracks of Mongolia - 2025"
- * merged with verified full-song YouTube IDs & fallback candidates for uninterrupted
- * full-length playback (Spotify IDs/links are preserved for orders and artwork).
+ * Full verified catalog: original Top 100 Mongolian tracks (preserving exact
+ * rank order for hero coverflow) + expanded real Mongolian tracks + «Гадаад хит»
+ * global hits, each merged with verified full-song YouTube IDs & fallbacks.
  */
-export const MONGOLIAN_TRACKS: Song[] = top100Data.tracks.map((track, idx) => {
+export const MONGOLIAN_TRACKS: Song[] = COMBINED_RAW_TRACKS.map((track, idx) => {
   const palette = BLUE_PALETTES[idx % BLUE_PALETTES.length];
   const seed = idx + 11;
   const yt = youtubeBySpotifyId[track.trackId];
   return {
-    id: `mn-track-${track.trackId}`,
+    id: `${track.genre === FOREIGN_GENRE_LABEL ? 'gl' : 'mn'}-track-${track.trackId}`,
     title: track.title,
     artist: track.artist,
     durationSec: yt?.youtubeDurationSec || track.durationSec,
-    year: '2025',
+    year: track.genre === FOREIGN_GENRE_LABEL ? 'Global' : '2025',
     genre: track.genre,
     source: 'spotify',
     spotifyTrackId: track.trackId,
@@ -86,6 +113,14 @@ export const HERO_FEATURED_TRACKS: readonly Song[] = MONGOLIAN_TRACKS.slice(
   HERO_FEATURED_COUNT
 );
 
+// Cyrillic -> Latin approximate transliteration map for cross-script search
+const CYR_TO_LAT: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z',
+  и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', ө: 'o', п: 'p',
+  р: 'r', с: 's', т: 't', у: 'u', ү: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch',
+  ш: 'sh', щ: 'sh', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
+};
+
 /**
  * Unicode-safe normalization for searching Cyrillic and Latin titles/artists.
  */
@@ -98,14 +133,38 @@ export function normalizeSearchText(value: string): string {
     .toLocaleLowerCase();
 }
 
+function toTranslitKey(normalized: string): string {
+  let out = '';
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized[i];
+    out += CYR_TO_LAT[ch] !== undefined ? CYR_TO_LAT[ch] : ch;
+  }
+  return out.replace(/kh/g, 'h').replace(/ph/g, 'f').replace(/['’`´"]/g, '');
+}
+
+// Precomputed search index per catalog song so filtering 400+ songs is near-instant
+const songSearchIndex = new WeakMap<
+  Song,
+  { norm: string; translit: string }
+>();
+
+function getSearchEntry(song: Song): { norm: string; translit: string } {
+  let entry = songSearchIndex.get(song);
+  if (!entry) {
+    const norm = normalizeSearchText(`${song.title} ${song.artist} ${song.genre}`);
+    entry = { norm, translit: toTranslitKey(norm) };
+    songSearchIndex.set(song, entry);
+  }
+  return entry;
+}
+
 export function matchesSongQuery(song: Song, rawOrNormalizedQuery: string): boolean {
   const q = normalizeSearchText(rawOrNormalizedQuery);
   if (!q) return true;
-  return (
-    normalizeSearchText(song.title).includes(q) ||
-    normalizeSearchText(song.artist).includes(q) ||
-    normalizeSearchText(song.genre).includes(q)
-  );
+  const { norm, translit } = getSearchEntry(song);
+  if (norm.includes(q)) return true;
+  const qTranslit = toTranslitKey(q);
+  return qTranslit.length >= 2 && translit.includes(qTranslit);
 }
 
 export function buildTrackEmbedUrl(trackId: string): string {

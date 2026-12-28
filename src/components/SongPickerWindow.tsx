@@ -19,6 +19,9 @@ import { CustomLabelData, VinylLabelEditorModal } from './VinylLabelEditorModal'
 const MP3_STORAGE_KEY = 'vinyl_frame_uploaded_mp3_meta_v1';
 const DRAG_THRESHOLD_PX = 6;
 const TOUCH_LONG_PRESS_MS = 220;
+const INITIAL_ROW_BATCH = 12;
+const SINGLE_GENRE_INITIAL_BATCH = 24;
+const ROW_LOAD_STEP = 20;
 
 type DropTarget = 'big' | number | null;
 
@@ -222,7 +225,9 @@ export function SongPickerWindow({
   } = useGlobalPlayer();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [activeGenre, setActiveGenre] = useState<string>('Бүгд');
+  const [visibleByGenre, setVisibleByGenre] = useState<Record<string, number>>({});
   const [uploadedSongs, setUploadedSongs] = useState<Song[]>(() => loadSavedMp3s());
   const [placingSong, setPlacingSong] = useState<Song | null>(null);
   const [pendingRemoveSlot, setPendingRemoveSlot] = useState<number | null>(null);
@@ -716,14 +721,30 @@ export function SongPickerWindow({
     setPlacingSong(null);
   };
 
-  const normalizedQuery = normalizeSearchText(searchQuery);
+  // Debounce heavy catalog filtering while keeping input typing instantaneous
+  useEffect(() => {
+    const trimmed = normalizeSearchText(searchQuery);
+    if (!trimmed) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedQuery(trimmed), 130);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Reset incremental row counts whenever filter or search changes
+  useEffect(() => {
+    setVisibleByGenre({});
+  }, [debouncedQuery, activeGenre]);
+
+  const normalizedQuery = debouncedQuery;
 
   const filteredMp3s = useMemo(
     () => uploadedSongs.filter((song) => matchesSongQuery(song, normalizedQuery)),
     [uploadedSongs, normalizedQuery]
   );
 
-  // Group ALL verified Mongolian songs EXACTLY ONCE by genre category (each >= 3 songs)
+  // Full per-genre counts for the current search query (so chips show exact live totals)
   const genreGroups = useMemo<GenreGroup[]>(() => {
     const map = new Map<string, Song[]>();
     GENRE_ORDER.forEach((g) => map.set(g, []));
@@ -739,13 +760,39 @@ export function SongPickerWindow({
       .map(([genre, songs]) => ({ genre, songs }));
   }, [normalizedQuery]);
 
-  const visibleGenreGroups = useMemo<GenreGroup[]>(() => {
-    if (activeGenre === 'Бүгд' || normalizedQuery) return genreGroups;
-    return genreGroups.filter((g) => g.genre === activeGenre);
-  }, [genreGroups, activeGenre, normalizedQuery]);
+  // Chip labels include all configured genres with live counts matching the active search
+  const genreChips = useMemo(() => {
+    const counts = new Map<string, number>();
+    genreGroups.forEach((g) => counts.set(g.genre, g.songs.length));
+    const total = genreGroups.reduce((sum, g) => sum + g.songs.length, 0);
+    return [
+      { label: 'Бүгд', count: total },
+      ...GENRE_ORDER.map((g) => ({ label: g, count: counts.get(g) ?? 0 })),
+    ];
+  }, [genreGroups]);
 
-  const totalMatchedCount =
+  const visibleGenreGroups = useMemo<GenreGroup[]>(() => {
+    if (activeGenre === 'Бүгд') return genreGroups;
+    return genreGroups.filter((g) => g.genre === activeGenre);
+  }, [genreGroups, activeGenre]);
+
+  const totalAllMatchedCount =
     filteredMp3s.length + genreGroups.reduce((sum, g) => sum + g.songs.length, 0);
+  const totalVisibleMatchedCount =
+    (activeGenre === 'Бүгд' ? filteredMp3s.length : 0) +
+    visibleGenreGroups.reduce((sum, g) => sum + g.songs.length, 0);
+
+  const getRowLimit = (genre: string) =>
+    visibleByGenre[genre] ??
+    (activeGenre === 'Бүгд' ? INITIAL_ROW_BATCH : SINGLE_GENRE_INITIAL_BATCH);
+
+  const loadMoreInGenre = (genre: string, totalLen: number) => {
+    setVisibleByGenre((prev) => {
+      const current =
+        prev[genre] ?? (activeGenre === 'Бүгд' ? INITIAL_ROW_BATCH : SINGLE_GENRE_INITIAL_BATCH);
+      return { ...prev, [genre]: Math.min(totalLen, current + ROW_LOAD_STEP) };
+    });
+  };
 
   const probeAudioDuration = (url: string): Promise<number> =>
     new Promise((resolve) => {
@@ -1246,13 +1293,18 @@ export function SongPickerWindow({
           <div className="flex items-center justify-between px-1 text-[11px] font-medium text-[var(--ink-muted)] tabular-nums transition-colors duration-700">
             <span>
               {normalizedQuery
-                ? `Хайлтын үр дүн: ${totalMatchedCount} дуу`
-                : `Нийт ${CATALOG_TOTAL_COUNT} дуу · ${genreGroups.length} ангилал`}
+                ? activeGenre === 'Бүгд'
+                  ? `Хайлтын үр дүн: ${totalAllMatchedCount} дуу`
+                  : `${activeGenre}: ${totalVisibleMatchedCount} дуу (нийт ${totalAllMatchedCount})`
+                : `Нийт ${CATALOG_TOTAL_COUNT} дуу · ${GENRE_ORDER.length} ангилал`}
             </span>
-            {normalizedQuery && (
+            {(normalizedQuery || activeGenre !== 'Бүгд') && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveGenre('Бүгд');
+                }}
                 className="text-[var(--accent-price)] font-semibold hover:underline cursor-pointer"
               >
                 Цэвэрлэх
@@ -1260,37 +1312,42 @@ export function SongPickerWindow({
             )}
           </div>
 
-          {/* Genre quick-filter chips */}
-          {!normalizedQuery && genreGroups.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar scroll-row-x touch-pan-x">
-              {['Бүгд', ...genreGroups.map((g) => g.genre)].map((label) => {
-                const active = activeGenre === label;
-                return (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => setActiveGenre(label)}
-                    style={
-                      active
-                        ? {
-                            backgroundColor: 'var(--btn-active-bg)',
-                            borderColor: 'var(--btn-active-bg)',
-                            color: 'var(--btn-active-text)',
-                          }
-                        : {
-                            backgroundColor: 'var(--glass)',
-                            borderColor: 'var(--glass-border)',
-                            color: 'var(--ink-soft)',
-                          }
-                    }
-                    className="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer hover:opacity-92"
+          {/* Genre quick-filter chips with live counts (always visible to combine with search) */}
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar scroll-row-x touch-pan-x">
+            {genreChips.map((chip) => {
+              const active = activeGenre === chip.label;
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => setActiveGenre(chip.label)}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--btn-active-bg)',
+                          borderColor: 'var(--btn-active-bg)',
+                          color: 'var(--btn-active-text)',
+                        }
+                      : {
+                          backgroundColor: 'var(--glass)',
+                          borderColor: 'var(--glass-border)',
+                          color: 'var(--ink-soft)',
+                        }
+                  }
+                  className="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer hover:opacity-92 inline-flex items-center gap-1.5"
+                >
+                  <span>{chip.label}</span>
+                  <span
+                    className={`text-[10.5px] tabular-nums font-semibold ${
+                      active ? 'opacity-80' : 'text-[var(--ink-muted)]'
+                    }`}
                   >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                    {chip.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         {/* 4) UPLOADED MP3 ROW ('Миний MP3') — compact sideways-scrolling disc cards */}
@@ -1416,125 +1473,168 @@ export function SongPickerWindow({
           </section>
         )}
 
-        {/* 5) ALL VERIFIED MONGOLIAN SONGS — horizontal sideways-scrolling rows of compact disc cards */}
-        {genreGroups.length === 0 && filteredMp3s.length === 0 ? (
+        {/* 5) ALL VERIFIED SONGS — incrementally rendered genre rows for fast mobile scrolling */}
+        {visibleGenreGroups.length === 0 && (activeGenre !== 'Бүгд' || filteredMp3s.length === 0) ? (
           <div
             style={{
               backgroundColor: 'var(--glass)',
               borderColor: 'var(--glass-border)',
             }}
-            className="rounded-2xl border p-6 text-center space-y-1.5"
+            className="rounded-2xl border p-6 text-center space-y-2"
           >
-            <p className="text-sm font-bold text-[var(--ink)]">“{searchQuery}” олдсонгүй</p>
+            <p className="text-sm font-bold text-[var(--ink)]">
+              {searchQuery
+                ? activeGenre === 'Бүгд'
+                  ? `“${searchQuery}” олдсонгүй`
+                  : `${activeGenre} ангилалд “${searchQuery}” олдсонгүй`
+                : `${activeGenre} ангилалд дуу олдсонгүй`}
+            </p>
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
+              onClick={() => {
+                setSearchQuery('');
+                setActiveGenre('Бүгд');
+              }}
               className="text-xs font-semibold text-[var(--accent-price)] hover:underline cursor-pointer"
             >
-              Бүгдийг харах
+              Бүгдийг харах ({CATALOG_TOTAL_COUNT})
             </button>
           </div>
         ) : (
           <div className="space-y-6">
-            {visibleGenreGroups.map((group) => (
-              <section
-                key={group.genre}
-                className="space-y-2.5 min-w-0"
-                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }}
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-sm sm:text-base font-bold text-[var(--ink)] break-words transition-colors duration-700">
-                    {group.genre}
-                  </h2>
-                  <span className="text-[11px] font-medium text-[var(--ink-muted)] tabular-nums shrink-0 whitespace-nowrap transition-colors duration-700">
-                    {group.songs.length} дуу
-                  </span>
-                </div>
+            {visibleGenreGroups.map((group) => {
+              const limit = getRowLimit(group.genre);
+              const visibleSongs = group.songs.slice(0, limit);
+              const remaining = group.songs.length - visibleSongs.length;
 
-                <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar scroll-row-x touch-pan-x">
-                  {group.songs.map((song) => {
-                    const isActive = isSameSong(playingSong, song);
-                    const assigned = isSongAssigned(song);
-                    return (
-                      <article
-                        key={song.id}
-                        style={{
-                          backgroundColor:
-                            placingSong?.id === song.id ? 'var(--glass-strong)' : 'var(--glass)',
-                          borderColor:
-                            placingSong?.id === song.id
-                              ? 'var(--glass-border-strong)'
-                              : 'var(--glass-border)',
-                          boxShadow: 'var(--card-shadow)',
-                          contain: 'layout style',
-                        }}
-                        className={`snap-start shrink-0 w-[118px] sm:w-[134px] rounded-2xl border p-2.5 flex flex-col items-center gap-2 text-center transition-colors duration-500 ${
-                          placingSong?.id === song.id ? 'ring-2 ring-[#912822]/45' : ''
-                        }`}
-                      >
-                        <div
-                          onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
-                          className="relative w-16 h-16 sm:w-[74px] sm:h-[74px] shrink-0 cursor-grab active:cursor-grabbing"
+              return (
+                <section
+                  key={group.genre}
+                  className="space-y-2.5 min-w-0"
+                  style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--ink)] break-words transition-colors duration-700">
+                      {group.genre}
+                    </h2>
+                    <span className="text-[11px] font-medium text-[var(--ink-muted)] tabular-nums shrink-0 whitespace-nowrap transition-colors duration-700">
+                      {group.songs.length} дуу
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar scroll-row-x touch-pan-x">
+                    {visibleSongs.map((song) => {
+                      const isActive = isSameSong(playingSong, song);
+                      const assigned = isSongAssigned(song);
+                      return (
+                        <article
+                          key={song.id}
+                          style={{
+                            backgroundColor:
+                              placingSong?.id === song.id ? 'var(--glass-strong)' : 'var(--glass)',
+                            borderColor:
+                              placingSong?.id === song.id
+                                ? 'var(--glass-border-strong)'
+                                : 'var(--glass-border)',
+                            boxShadow: 'var(--card-shadow)',
+                            contain: 'layout style',
+                          }}
+                          className={`snap-start shrink-0 w-[118px] sm:w-[134px] rounded-2xl border p-2.5 flex flex-col items-center gap-2 text-center transition-colors duration-500 ${
+                            placingSong?.id === song.id ? 'ring-2 ring-[#912822]/45' : ''
+                          }`}
                         >
-                          <RoundSongDisc
-                            song={song}
-                            artworkUrl={resolveArtwork(song)}
-                            sizeClass="w-16 h-16 sm:w-[74px] sm:h-[74px]"
-                            spinning={isActive && isPlayingNow}
-                            selected={assigned}
-                            active={isActive}
-                          />
-                        </div>
-
-                        <div className="w-full min-w-0 space-y-0.5">
-                          <p className="text-[12px] font-bold text-[var(--ink)] leading-tight truncate transition-colors duration-700">
-                            {song.title}
-                          </p>
-                          <p className="text-[10.5px] font-medium text-[var(--ink-muted)] truncate transition-colors duration-700">
-                            {song.artist}
-                          </p>
-                        </div>
-
-                        <div className="w-full flex items-center gap-1.5 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => startSongPlayback(song)}
-                            aria-label={`${song.title} тоглуулах`}
-                            style={
-                              isActive && isPlayingNow
-                                ? { backgroundColor: '#912822', color: '#FFFFFF' }
-                                : {
-                                    backgroundColor: 'var(--btn-secondary-bg)',
-                                    color: 'var(--btn-secondary-text)',
-                                  }
-                            }
-                            className="h-7 w-7 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-all hover:opacity-90"
+                          <div
+                            onPointerDown={(e) => beginDiscDrag(e, song, null, false)}
+                            className="relative w-16 h-16 sm:w-[74px] sm:h-[74px] shrink-0 cursor-grab active:cursor-grabbing"
                           >
-                            <Play className="h-3 w-3 fill-current ml-0.5" />
-                          </button>
+                            <RoundSongDisc
+                              song={song}
+                              artworkUrl={resolveArtwork(song)}
+                              sizeClass="w-16 h-16 sm:w-[74px] sm:h-[74px]"
+                              spinning={isActive && isPlayingNow}
+                              selected={assigned}
+                              active={isActive}
+                            />
+                          </div>
 
-                          <button
-                            type="button"
-                            data-select-song="true"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              beginTapToPlace(song);
-                            }}
-                            style={{
-                              backgroundColor: 'var(--glass-strong)',
-                              borderColor: 'var(--glass-border)',
-                            }}
-                            className="flex-1 min-w-0 h-7 px-2 rounded-full border hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[var(--ink)] text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer"
-                          >
-                            Сонгох
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
+                          <div className="w-full min-w-0 space-y-0.5">
+                            <p className="text-[12px] font-bold text-[var(--ink)] leading-tight truncate transition-colors duration-700">
+                              {song.title}
+                            </p>
+                            <p className="text-[10.5px] font-medium text-[var(--ink-muted)] truncate transition-colors duration-700">
+                              {song.artist}
+                            </p>
+                          </div>
+
+                          <div className="w-full flex items-center gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => startSongPlayback(song)}
+                              aria-label={`${song.title} тоглуулах`}
+                              style={
+                                isActive && isPlayingNow
+                                  ? { backgroundColor: '#912822', color: '#FFFFFF' }
+                                  : {
+                                      backgroundColor: 'var(--btn-secondary-bg)',
+                                      color: 'var(--btn-secondary-text)',
+                                    }
+                              }
+                              className="h-7 w-7 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-all hover:opacity-90"
+                            >
+                              <Play className="h-3 w-3 fill-current ml-0.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              data-select-song="true"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                beginTapToPlace(song);
+                              }}
+                              style={{
+                                backgroundColor: 'var(--glass-strong)',
+                                borderColor: 'var(--glass-border)',
+                              }}
+                              className="flex-1 min-w-0 h-7 px-2 rounded-full border hover:bg-[#912822] hover:border-[#912822] hover:text-white text-[var(--ink)] text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer"
+                            >
+                              Сонгох
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+
+                    {remaining > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => loadMoreInGenre(group.genre, group.songs.length)}
+                        aria-label={`${group.genre} ангилалд цааш ${Math.min(remaining, ROW_LOAD_STEP)} дуу үзэх`}
+                        style={{
+                          backgroundColor: 'var(--glass)',
+                          borderColor: 'var(--glass-border)',
+                          boxShadow: 'var(--card-shadow)',
+                        }}
+                        className="snap-start shrink-0 w-[112px] sm:w-[126px] rounded-2xl border border-dashed p-3 flex flex-col items-center justify-center gap-2 text-center text-[var(--ink)] hover:border-[var(--glass-border-strong)] hover:opacity-92 transition-colors cursor-pointer"
+                      >
+                        <span
+                          style={{
+                            backgroundColor: 'var(--glass-strong)',
+                            borderColor: 'var(--glass-border)',
+                          }}
+                          className="h-11 w-11 rounded-full border flex items-center justify-center"
+                        >
+                          <Plus className="h-5 w-5" />
+                        </span>
+                        <span className="text-xs font-bold leading-tight">Цааш үзэх</span>
+                        <span className="text-[11px] font-semibold text-[var(--ink-muted)] tabular-nums">
+                          +{remaining}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         )}
       </main>
