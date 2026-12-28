@@ -12,6 +12,7 @@ import { FrameShowcaseMain } from './components/FrameShowcaseMain';
 import { SongPickerWindow } from './components/SongPickerWindow';
 import { OrderWindow } from './components/OrderWindow';
 import { ProductDetailsSection } from './components/ProductDetailsSection';
+import { ProductSpecsSection } from './components/ProductSpecsSection';
 import { ReviewsSection } from './components/ReviewsSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
 import { BottomMiniPlayer } from './components/BottomMiniPlayer';
@@ -425,6 +426,8 @@ function AppShell() {
 
                 <ProductDetailsSection />
 
+                <ProductSpecsSection />
+
                 <HowItWorksSection />
               </main>
 
@@ -449,6 +452,9 @@ function AppShell() {
                     </a>
                     <a href="#details" className="hover:text-[var(--ink)] transition-colors">
                       Дэлгэрэнгүй мэдээлэл
+                    </a>
+                    <a href="#specs" className="hover:text-[var(--ink)] transition-colors">
+                      Техникийн үзүүлэлт
                     </a>
                     <a href="#how-it-works" className="hover:text-[var(--ink)] transition-colors">
                       Хэрхэн ажилладаг

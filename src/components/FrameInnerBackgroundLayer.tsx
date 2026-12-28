@@ -16,7 +16,7 @@ interface FrameInnerBackgroundLayerProps {
 /**
  * Renders the user-selected color, gradient, pattern, or uploaded photo
  * strictly inside the frame's inner white backing area — clipped inside the
- * black wooden frame border and masked out around the big disc (and small
+ * black composite frame border and masked out around the big disc (and small
  * discs when not in cleanView mode).
  */
 export function FrameInnerBackgroundLayer({

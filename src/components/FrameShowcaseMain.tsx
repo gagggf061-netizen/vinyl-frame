@@ -182,7 +182,7 @@ export const FrameShowcaseMain = React.memo(function FrameShowcaseMain({
         {/* (c) MATERIAL SELECTOR (disc count selector lives inside SongPickerWindow) */}
         <div className="space-y-2">
           <p className="text-xs sm:text-sm font-semibold text-[var(--ink-soft)] transition-colors duration-700">
-            Өнгө / материал
+            Дискний загвар / материал
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {FRAME_MATERIALS.map((mat) => {

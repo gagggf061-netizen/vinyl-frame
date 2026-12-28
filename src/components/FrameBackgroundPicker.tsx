@@ -499,7 +499,7 @@ export function FrameBackgroundPicker({ value, onChange, frame }: FrameBackgroun
                 <p className="text-xs font-semibold text-[var(--accent-price)]">{notice}</p>
               ) : (
                 <p className="text-xs text-[var(--ink-soft)] leading-relaxed">
-                  Сонгосон дэвсгэр зөвхөн жаазны доторх хэсэгт орно. Модон хүрээ болон оноосон дуутай дискнүүд өөрчлөгдөхгүй.
+                  Сонгосон дэвсгэр зөвхөн жаазны доторх хэсэгт орно. Композит хавтан хүрээ болон оноосон дуутай дискнүүд өөрчлөгдөхгүй.
                 </p>
               )}
             </div>

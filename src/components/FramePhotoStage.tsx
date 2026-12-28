@@ -15,7 +15,7 @@ interface FramePhotoStageProps {
 /**
  * Shared frame viewport used by the main configurator, song-choosing window, and order
  * thumbnail. The outer box has one fixed aspect ratio (773 / 565) with overflow-hidden
- * and a dark wood-matched background so no white border or subpixel hairline can appear.
+ * and a dark composite-matched background so no white border or subpixel hairline can appear.
  * Inside, the frame photo, backing mask, big disc, and small disc slots share a single
  * crop-positioned layer so every disc overlay and drop target stays aligned to the photo.
  */
