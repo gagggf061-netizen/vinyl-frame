@@ -1,12 +1,12 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import guidePowerBack from '../assets/images/guide_real_power_back.jpg';
-import guidePlayDisc from '../assets/images/guide_real_play_disc_1798458345132.jpg';
-import guideVolumeBack from '../assets/images/guide_real_volume_back.jpg';
-import guideUsbComputer from '../assets/images/guide_real_usb_mp3_1798458353042.jpg';
-import guideUsbcCharge from '../assets/images/guide_real_usbc_port.jpg';
-import guideCustomGift from '../assets/images/guide_real_custom_gift_1798458360167.jpg';
-import guideNotesDiscs from '../assets/images/guide_real_notes_discs.jpg';
+import guidePowerBack from '../assets/images/guide_fresh_01.jpg';
+import guidePlayDisc from '../assets/images/guide_fresh_02.jpg';
+import guideVolumeBack from '../assets/images/guide_fresh_03.jpg';
+import guideUsbComputer from '../assets/images/guide_fresh_04.jpg';
+import guideUsbcCharge from '../assets/images/guide_fresh_05.jpg';
+import guideCustomGift from '../assets/images/guide_fresh_06.jpg';
+import guideNotesDiscs from '../assets/images/guide_fresh_07.jpg';
 
 interface GuideCardItem {
   num: string;
